@@ -559,6 +559,48 @@ pub fn decode_event(m: [u8; 2]) -> Option<Event> {
 }
 
 // ---------------------------------------------------------------------------
+// notices (IMPORT / EXPORT, from the worklet host; same channel as events)
+
+/// What the worklet host reports besides engine events. Sent like events,
+/// `[code, track]` with codes from 16 up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// IMPORT finished (`ok`) or was refused by the engine.
+    Imported { track: u8, ok: bool },
+    /// EXPORT of an empty track.
+    ExportEmpty(u8),
+    /// The engine's job queue was full (or a transfer is already running).
+    Busy(u8),
+    /// Not enough memory for the transfer.
+    NoMemory(u8),
+}
+
+pub fn encode_notice(n: Notice) -> [u8; 2] {
+    match n {
+        Notice::Imported { track, ok: true } => [16, track],
+        Notice::Imported { track, ok: false } => [17, track],
+        Notice::ExportEmpty(k) => [18, k],
+        Notice::Busy(k) => [19, k],
+        Notice::NoMemory(k) => [20, k],
+    }
+}
+
+pub fn decode_notice(m: [u8; 2]) -> Option<Notice> {
+    let k = m[1];
+    Some(match m[0] {
+        16 => Notice::Imported { track: k, ok: true },
+        17 => Notice::Imported {
+            track: k,
+            ok: false,
+        },
+        18 => Notice::ExportEmpty(k),
+        19 => Notice::Busy(k),
+        20 => Notice::NoMemory(k),
+        _ => return None,
+    })
+}
+
+// ---------------------------------------------------------------------------
 // overviews
 // ---------------------------------------------------------------------------
 
@@ -802,6 +844,24 @@ mod tests {
             assert_eq!(decode_event(encode_event(e)), Some(e));
         }
         assert_eq!(decode_event([0, 0]), None);
+    }
+
+    #[test]
+    fn notices_round_trip() {
+        for n in [
+            Notice::Imported { track: 2, ok: true },
+            Notice::Imported {
+                track: 5,
+                ok: false,
+            },
+            Notice::ExportEmpty(1),
+            Notice::Busy(0),
+            Notice::NoMemory(3),
+        ] {
+            let m = encode_notice(n);
+            assert_eq!(decode_notice(m), Some(n));
+            assert_eq!(decode_event(m), None, "codes do not overlap events");
+        }
     }
 
     #[test]

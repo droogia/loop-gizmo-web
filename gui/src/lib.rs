@@ -5,6 +5,7 @@
 //! engine runs in an AudioWorklet (crate `loop-gizmo-engine`); the panel talks
 //! to it through [`remote::Remote`]. See `CLAUDE.md` → "Ported files".
 
+pub mod audio_dialog;
 pub mod editor;
 pub mod lcd;
 pub mod panel;

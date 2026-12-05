@@ -143,7 +143,6 @@ pub const MEMORIES: u8 = 99;
 /// entries as the features arrive.
 pub fn not_yet(p: Page, i: usize) -> Option<&'static str> {
     match (p, i) {
-        (Page::Menu, 4 | 5) | (Page::Track, 4 | 5) => Some("0.3"),
         (Page::Menu, 7) => Some("0.5"),
         (Page::Menu, 6) => Some("0.6"),
         _ => None,
@@ -162,7 +161,9 @@ pub fn any_audio(s: &Status) -> bool {
 }
 
 const MAX_LOOP_HINT: &str =
-    "Longest loop a track can hold. Can be changed only while all tracks are empty (clear them first).";
+    "Longest loop a track can hold. Can be changed only while all tracks are \
+     empty (clear them first). Longer loops need more memory (about 280 MB per minute at 48 kHz): \
+     tablets may refuse more than 2 minutes.";
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Lcd {
@@ -294,9 +295,11 @@ pub fn step_pan(pan: f32, d: i32) -> f32 {
     (((pan + d as f32 * PAN_STEP) / PAN_STEP).round() * PAN_STEP).clamp(0.0, 1.0)
 }
 
-const IMPORT_HINT: &str = "Load WAV, MP3, FLAC, OGG or M4A onto this track. No master loop yet: \
-     the file's length becomes it; otherwise padded or trimmed to whole loops. UNDO reverts.";
-const EXPORT_HINT: &str = "Save this track as a 24-bit stereo WAV (reversed if REVERSE is on; \
+const IMPORT_HINT: &str =
+    "Load an audio file (WAV, MP3, FLAC, OGG, M4A: what the browser can read) \
+     onto this track. No master loop yet: the file's length becomes it; otherwise padded or \
+     trimmed to whole loops. UNDO reverts.";
+const EXPORT_HINT: &str = "Download this track as a 24-bit stereo WAV (reversed if REVERSE is on; \
      without FX, fader and pan).";
 
 fn busy(t: TrackState) -> bool {
@@ -309,7 +312,6 @@ pub fn items(p: Page, c: &Ctx) -> Vec<Item> {
         if let Some(ver) = not_yet(p, i) {
             it.style = Style::NotYet;
             it.hint = Some(match ver {
-                "0.3" => "Comes in version 0.3.",
                 "0.5" => "Comes in version 0.5.",
                 _ => "Comes in version 0.6.",
             });
@@ -1232,9 +1234,11 @@ mod tests {
         assert_eq!(m[1].label, "MICROPHONE");
         assert_eq!(m[1].value, "MONO 48k");
         let t = items(Page::Track, &c);
-        assert_eq!(t[4].style, Style::NotYet, "IMPORT comes in 0.3");
-        assert_eq!(t[4].hint, Some("Comes in version 0.3."));
-        assert_eq!(t[5].value.as_str(), "(EMPTY)");
+        assert_eq!(t[4].style, Style::Normal);
+        assert_eq!(
+            (t[5].value.as_str(), t[5].style),
+            ("(EMPTY)", Style::Disabled)
+        );
         assert_eq!(m[4].value, "2 MIN");
         assert_eq!(max_loop_text(30), "30 S");
         assert_eq!(m[6].style, Style::NotYet);
@@ -1277,17 +1281,23 @@ mod tests {
             vec![Action::AudioSettings],
             "MICROPHONE opens AUDIO SETTINGS"
         );
-        for (p, i) in [
-            (Page::Track, 4),
-            (Page::Track, 5),
-            (Page::Menu, 4),
-            (Page::Menu, 5),
-        ] {
-            assert_eq!(
-                activate(p, i, 1, &c),
-                vec![Action::Popup("COMING IN 0.3".into())]
-            );
-        }
+        assert_eq!(activate(Page::Menu, 5, 1, &c), vec![Action::AudioSettings]);
+        assert!(matches!(
+            activate(Page::Track, 5, 1, &c)[0],
+            Action::Popup(_)
+        ));
+        assert_eq!(activate(Page::Track, 4, 1, &c), vec![Action::Import(2)]);
+        assert_eq!(activate(Page::Menu, 4, 1, &c), vec![Action::MaxLoop(180)]);
+        assert_eq!(activate(Page::Menu, 4, -1, &c), vec![Action::MaxLoop(60)]);
+        let short = Ctx {
+            max_loop_s: 30,
+            ..ctx(&s)
+        };
+        assert_eq!(
+            activate(Page::Menu, 4, -1, &short),
+            vec![Action::MaxLoop(300)]
+        );
+        assert_eq!(items(Page::Menu, &short)[4].value, "30 S");
     }
 
     #[test]

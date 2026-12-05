@@ -10,6 +10,7 @@
 
 use egui::{self, Color32, FontId, RichText, Stroke, TextStyle, Vec2};
 use loop_gizmo_core::{Overview, Settings, NUM_TRACKS};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 use web_time::Instant;
 
@@ -41,8 +42,17 @@ pub const SETTINGS_KEY: &str = "loop-gizmo-web/settings";
 /// Settings are written at most this often while they change.
 const SAVE_EVERY: Duration = Duration::from_millis(1000);
 
+/// Key of MAX LOOP LENGTH (seconds).
+pub const MAX_LOOP_KEY: &str = "loop-gizmo-web/maxloop";
+
 pub fn load_settings(store: &dyn Storage) -> Option<Settings> {
     serde_json::from_str(&store.load(SETTINGS_KEY)?).ok()
+}
+
+/// The saved MAX LOOP LENGTH, if it is one of the choices.
+pub fn load_max_loop(store: &dyn Storage) -> Option<u32> {
+    let v: u32 = store.load(MAX_LOOP_KEY)?.trim().parse().ok()?;
+    crate::params::MAX_LOOP_CHOICES.contains(&v).then_some(v)
 }
 
 pub struct GuiState {
@@ -64,6 +74,8 @@ pub struct GuiState {
     pub meters: (f32, f32, Option<Instant>),
     /// An action waiting for a second press to confirm it, and since when.
     pub confirm: Option<(crate::lcd::Action, Instant)>,
+    /// AUDIO SETTINGS dialog draft.
+    pub audio_dialog: Option<crate::audio_dialog::AudioConfig>,
 }
 
 impl Default for GuiState {
@@ -80,6 +92,7 @@ impl Default for GuiState {
             overviews: Default::default(),
             meters: (0.0, 0.0, None),
             confirm: None,
+            audio_dialog: None,
         }
     }
 }
@@ -101,6 +114,9 @@ impl App {
         let params = LoopGizmoParams::default();
         let saved = load_settings(store.as_ref());
         apply_settings(&params, &saved.unwrap_or_default());
+        if let Some(v) = load_max_loop(store.as_ref()) {
+            params.max_loop_s.store(v, Ordering::Relaxed);
+        }
         let mut sync = ParamSync::default();
         sync.sync(&params, true);
         App {
@@ -141,6 +157,7 @@ impl App {
                 );
                 crate::panel::draw(ui, origin, &ParamSetter, &self.params, &mut self.st);
             });
+        crate::audio_dialog::show(ctx, &mut self.st);
         if self.st.diag {
             diag_overlay(ctx, &diag_text(ctx, &self.st));
         }
@@ -148,6 +165,20 @@ impl App {
             self.st.remote.send(c);
         }
         self.save_settings();
+        self.follow_max_loop();
+    }
+
+    /// MAX LOOP LENGTH is what the running engine was built with (a refused
+    /// change leaves it as it was); keep it for the next visit.
+    fn follow_max_loop(&mut self) {
+        let Some(r) = self.st.remote.ready.as_ref() else {
+            return;
+        };
+        let v = r.max_loop_s.round() as u32;
+        if self.params.max_loop_s.load(Ordering::Relaxed) != v {
+            self.params.max_loop_s.store(v, Ordering::Relaxed);
+            self.store.save(MAX_LOOP_KEY, &v.to_string());
+        }
     }
 
     /// Keeps the engine's settings in the browser (at most once a second).
@@ -219,6 +250,9 @@ fn diag_overlay(ctx: &egui::Context, text: &str) {
 }
 
 pub fn setup_style(ctx: &egui::Context) {
+    // always dark, whatever the system's light / dark setting (the browser
+    // passes it on; the app's window has no such setting)
+    ctx.options_mut(|o| o.theme_preference = egui::ThemePreference::Dark);
     let mut style = (*ctx.style()).clone();
     // Base text 15 px at 100 %: ≥ 14 px as required for 4K monitors.
     style.text_styles = [

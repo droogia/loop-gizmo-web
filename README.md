@@ -1,6 +1,6 @@
 # Loop Gizmo Web
 
-**Version 0.2.1** · 6-track loop station in the browser
+**Version 0.3** · 6-track loop station in the browser
 
 ▶ **Live: [https://droogia.github.io/loop-gizmo-web/](https://droogia.github.io/loop-gizmo-web/)**
 
@@ -10,13 +10,13 @@ It is meant for playing on its own, on a computer or an **Android tablet**: the 
 
 ## Status
 
-Version 0.2 is **milestone 2**: the app's panel (LCD with its menus, knobs, faders, the six track strips with waveforms and progress rings) runs in the browser, drawn with the same code as the app, and plays with the mouse and the computer keyboard. The engine settings are kept in the browser and come back at the next visit. Menu items that later versions bring are shown dark grey (tooltip: which version).
+Version 0.3 is **milestone 3**: the app's panel in the browser (since 0.2) with IMPORT / EXPORT, AUDIO SETTINGS, MAX LOOP LENGTH, LATENCY COMP AUTO from the browser's latencies, and the screen kept on while playing. Menu items that later versions bring are shown dark grey (tooltip: which version).
 
 | # | Milestone | State |
 |---|---|---|
 | 1 | Engine in an AudioWorklet, GitHub Pages, test page | ✅ v0.1 |
 | 2 | The app's panel (LCD, knobs, faders, pads) in the browser, mouse and keyboard | ✅ v0.2 |
-| 3 | Browser audio: LATENCY COMP AUTO, AUDIO SETTINGS, MAX LOOP LENGTH, IMPORT / EXPORT, screen wake lock | |
+| 3 | Browser audio: LATENCY COMP AUTO, AUDIO SETTINGS, MAX LOOP LENGTH, IMPORT / EXPORT, screen wake lock | ✅ v0.3 |
 | 4 | Tablet: installable app (PWA), fit to the screen, long-press and drag, multi-touch | |
 | 5 | MEMORY in the browser, last session restored, EXPORT / IMPORT MEMORY (.zip, same layout as the app) | |
 | 6 | MIDI control (notes and CCs), MIDI LEARN, MIDI MAP | |
@@ -26,17 +26,25 @@ Version 0.2 is **milestone 2**: the app's panel (LCD with its menus, knobs, fade
 
 Chrome or Edge (Windows, Linux, macOS), Firefox, and **Chrome on Android**. MIDI control (milestone 6) works in Chrome, Edge and Firefox on computers and in Chrome on Android, not on iPhone / iPad. Use headphones when recording from a microphone; the browser asks for microphone access when you press POWER ON.
 
-## Using it (0.2)
+## Using it (0.3)
 
-a) Open the link and press **POWER ON**; allow the microphone.
+a) Open the link and press **POWER ON**; allow the microphone. On a tablet or phone the page also goes full screen in landscape (back leaves it; tap the panel to return). The screen stays on while the page is open.
 
 b) The panel works as in the app (see the app's manual until this edition has its own, at 1.0): the big pad of each track records → overdubs → plays, ■ stops (hold 1 s: clear, a red ring counts down), MENU / LOOP / TRACK open the LCD pages (click an item to change it, Shift-click or right-click for the previous value, ◀ ▶ and ENTER work too), knobs turn with a vertical drag or the mouse wheel (double-click: default), faders follow the pointer.
 
 c) Keyboard: `1`–`6` pads, `Q` `W` `E` `R` `T` `Y` stop (hold: clear), `Space` ALL START/STOP, `Z` UNDO/REDO, `B` RHYTHM, `G` TAP TEMPO, arrows ◀ ▶, `Enter` ENTER, `Esc` EXIT.
 
-d) The panel fits the window (landscape works best). On a tablet or phone, POWER ON also switches to full screen in landscape (back leaves it; tap the panel to return). Click the version text next to the logo for diagnostics (window size, pixel ratio, audio).
+d) **TRACK → IMPORT AUDIO…** loads an audio file the browser can read (WAV, MP3, FLAC, OGG, M4A…) onto the track; **EXPORT WAV** downloads the track as a 24-bit stereo WAV (`loop-gizmo-trackN.wav`, in the browser's download folder).
 
-e) Not yet: AUDIO SETTINGS, MAX LOOP LENGTH (fixed at 1 minute per track, about 280 MB of memory at 48 kHz), IMPORT / EXPORT (0.3); tablet touch extras (0.4); MEMORY (0.5); MIDI (0.6).
+e) **SYSTEM MENU → AUDIO SETTINGS…** (or MICROPHONE): microphone (or none), mono / stereo input, output device (where the browser allows it: Chrome / Edge on computers). The browser chooses the sample rate. The choices are kept for the next visit.
+
+f) **SYSTEM MENU → MAX LOOP LENGTH**: 30 s, 1, 2, 3, 4 or 5 minutes per track (default 1 minute), only while all tracks are empty. Memory: about 280 MB per minute at 48 kHz; above 2 minutes the LCD shows how much, and a tablet may refuse (the LCD says so and nothing changes).
+
+g) **LOOP → LATENCY COMP AUTO** uses the input + output latency the browser reports (checked every 2 s; shown in AUDIO SETTINGS).
+
+h) The panel fits the window (landscape works best). Click the version text next to the logo for diagnostics (window size, pixel ratio, audio).
+
+i) Not yet: tablet touch extras (0.4); MEMORY, and keeping the loops across visits (0.5); MIDI (0.6).
 
 ## Repository layout
 
@@ -87,6 +95,7 @@ GPL-3.0-or-later (see `LICENSE`), as the Loop Gizmo app.
 
 ## Version history
 
+- **0.3** — Milestone 3: IMPORT AUDIO (browser decoding, any rate) and EXPORT WAV (24-bit download), moved between page and engine in chunks; AUDIO SETTINGS window (microphone or none, mono / stereo input, output device where supported; kept for the next visit); MAX LOOP LENGTH 30 s – 5 min (default 1 min, kept; a new engine is built while the old one plays on, and a refusal for lack of memory changes nothing); LATENCY COMP AUTO from the browser's input + output latency, followed while it changes; screen wake lock; Esc / EXIT also close AUDIO SETTINGS; the panel's windows always dark.
 - **0.2.1** — On touch devices (tablet, phone) POWER ON switches the page to full screen in landscape; a tap on the panel goes back to full screen after leaving it.
 - **0.2** — Milestone 2: the app's panel in the browser (egui / eframe, ported from loop-gizmo-app 1.0): LCD with MAIN, LOOP, SYSTEM MENU and TRACK pages, knobs, faders, pads with progress rings, waveforms, pan meters, hold-to-clear, pop-ups, keyboard shortcuts; the panel fits the window; engine settings kept in the browser and restored at the next visit (the engine starts from them); items of later versions shown dark grey; LOOP → SYNC dropped (no DAW). The temporary test page is gone.
 - **0.1** — Milestone 1: the Loop Gizmo engine (from loop-gizmo-app 1.0) compiled to WebAssembly and running in an AudioWorklet; message protocol between the page and the engine; temporary test page (POWER ON, six tracks with REC/PLAY and STOP / hold to clear, UNDO/REDO, ALL START/STOP, rhythm, tap tempo, pattern, input monitor, IN/OUT meters, reported latency); automatic build and publishing on GitHub Pages.

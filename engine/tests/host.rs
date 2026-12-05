@@ -149,6 +149,54 @@ fn restores_saved_settings() {
 }
 
 #[test]
+fn import_then_export_through_the_host() {
+    let mut r = Rig::new();
+    r.run(0.05, false);
+    let frames = 24_000; // 0.5 s: becomes the master loop
+    assert!(r.h.import_begin(2, frames));
+    assert!(!r.h.import_begin(3, 10), "one import at a time");
+    for (i, v) in r.h.import_buffer(0).unwrap().iter_mut().enumerate() {
+        *v = (i as f32 / 100.0).sin() * 0.5;
+    }
+    r.h.import_buffer(1).unwrap().fill(0.25);
+    assert!(r.h.import_commit());
+    r.run(0.2, false);
+    let mut notices = vec![];
+    loop {
+        let e = r.h.next_event();
+        if e < 0 {
+            break;
+        }
+        notices.push(proto::decode_notice([(e / 256) as u8, (e % 256) as u8]));
+    }
+    assert!(notices.contains(&Some(proto::Notice::Imported { track: 2, ok: true })));
+    assert!(notices.contains(&Some(proto::Notice::Busy(3))));
+    let s = r.status();
+    assert_eq!(s.tracks[2].len, frames);
+    assert_eq!(s.master.len, frames);
+
+    assert!(r.h.export_request(2, frames));
+    r.run(0.1, false);
+    let (t, n, rev, sent) = r.h.export_state().expect("export ready");
+    assert_eq!((t, n, rev, sent), (2, frames, false, 0));
+    assert_eq!(r.h.export_rest(1)[0], 0.25);
+    assert!((r.h.export_rest(0)[100] - (1.0f32).sin() * 0.5).abs() < 1e-6);
+    r.h.export_advance(20_000);
+    assert_eq!(r.h.export_rest(0).len(), frames - 20_000);
+    r.h.export_advance(20_000);
+    assert!(r.h.export_state().is_none(), "freed after the last chunk");
+
+    assert!(!r.h.export_request(4, 0));
+    assert_eq!(
+        proto::decode_notice({
+            let e = r.h.next_event();
+            [(e / 256) as u8, (e % 256) as u8]
+        }),
+        Some(proto::Notice::ExportEmpty(4))
+    );
+}
+
+#[test]
 fn bad_commands_are_refused() {
     let mut r = Rig::new();
     assert!(!r.h.command([proto::op::PRESS as f64, 9.0, 0.0, 0.0]));

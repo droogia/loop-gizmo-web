@@ -2,7 +2,8 @@
 //! Web changes: the engine is `st.remote` (AudioWorklet) instead of the
 //! plugin's shared controller; no DAW parameters for pattern / FX type /
 //! tempo, no host SYNC; IMPORT / EXPORT, MAX LOOP LENGTH and AUDIO SETTINGS
-//! arrive in 0.3, MEMORY in 0.5, MIDI (LEARN menu, feedback) in 0.6.
+//! go to the page (`PageRequest`); MEMORY arrives in 0.5, MIDI (LEARN menu,
+//! feedback) in 0.6.
 //!
 //! The front panel (milestone 3): the hardware-style layout of the web
 //! version's panel, painted at fixed positions in the design space.
@@ -19,11 +20,13 @@ use loop_gizmo_core::{
     emod, Command, Event, Overview, Status, TrackState, TrackStatus, NUM_TRACKS, OVERVIEW_BINS,
 };
 use loop_gizmo_proto::midi::MidiMap;
+use loop_gizmo_proto::{self as proto, Notice};
 use web_time::Instant;
 
 use crate::editor::{GuiState, HOLD_TO_CLEAR, POPUP_TIME, STRIP_W};
 use crate::lcd::{self, Action, Ctx, Page, View};
 use crate::params::{FloatParam, LoopGizmoParams, ParamSetter};
+use crate::remote::PageRequest;
 use crate::widgets::*;
 use std::sync::atomic::Ordering;
 
@@ -41,6 +44,23 @@ const STRIP_TOP: f32 = 404.0;
 const STRIP_GAP: f32 = 12.0;
 
 const TEMPO_DEFAULT: f64 = 120.0;
+
+/// IMPORT / EXPORT news (the app shows the same texts).
+fn notice_text(n: Notice) -> String {
+    match n {
+        Notice::Imported { track, ok: true } => format!("LOADED > TRACK {}", track + 1),
+        Notice::Imported { track, ok: false } => format!("TRACK {}: NOT LOADED", track + 1),
+        Notice::ExportEmpty(k) => format!("TRACK {} EMPTY", k + 1),
+        Notice::Busy(_) => "BUSY, TRY AGAIN".into(),
+        Notice::NoMemory(_) => "NOT ENOUGH MEMORY".into(),
+    }
+}
+
+/// Memory the engine reserves for a maximum loop length (6 tracks × 2
+/// stereo images of 32-bit samples), MB.
+pub fn max_loop_mb(secs: u32, sample_rate: f64) -> u32 {
+    (6.0 * 2.0 * 2.0 * 4.0 * sample_rate * secs as f64 / 1_048_576.0).round() as u32
+}
 
 fn event_text(e: Event) -> String {
     match e {
@@ -101,6 +121,12 @@ pub fn draw(
     let status: Option<Status> = st.remote.poll().copied();
     while let Some(e) = st.remote.next_event() {
         st.popup = Some((event_text(e), Instant::now()));
+    }
+    while let Some(n) = st.remote.next_notice() {
+        st.popup = Some((notice_text(n), Instant::now()));
+    }
+    while let Some(t) = st.remote.next_popup() {
+        st.popup = Some((t, Instant::now()));
     }
     while let Some(ov) = st.remote.next_overview() {
         st.overviews[ov.track as usize % NUM_TRACKS] = Some(Box::new(ov));
@@ -290,7 +316,9 @@ pub fn draw(
     )
     .clicked()
     {
-        if st.learn.take().is_some() {
+        if st.audio_dialog.take().is_some() {
+            // EXIT closes AUDIO SETTINGS first (web)
+        } else if st.learn.take().is_some() {
             out.popup("MIDI LEARN CANCELLED");
         } else {
             st.lcd.exit();
@@ -631,8 +659,31 @@ pub fn draw(
                 setter.set_parameter(pp, v);
                 setter.end_set_parameter(pp);
             }
-            Action::Import(_) | Action::Export(_) | Action::MaxLoop(_) | Action::AudioSettings => {
-                out.popup("COMING IN 0.3")
+            Action::Import(k) => st.remote.request(PageRequest::Import(k as u8)),
+            Action::Export(k) => st
+                .remote
+                .request(PageRequest::Export(k as u8, s.tracks[k].len)),
+            Action::MaxLoop(secs) => {
+                // a new engine in the worklet; the LCD follows once it runs
+                let mut v = vec![0.0; proto::SETTINGS_LEN];
+                proto::encode_settings(&s.settings, &mut v);
+                st.remote.request(PageRequest::MaxLoop(secs, v));
+                let t = lcd::max_loop_text(secs);
+                out.popup(if secs > 120 {
+                    format!("MAX LOOP {t}: {} MB!", max_loop_mb(secs, s.sample_rate))
+                } else {
+                    format!("MAX LOOP LENGTH {t}")
+                });
+            }
+            Action::AudioSettings => {
+                st.audio_dialog = Some(
+                    st.remote
+                        .devices
+                        .as_ref()
+                        .map(|d| d.config.clone())
+                        .unwrap_or_default(),
+                );
+                st.remote.request(PageRequest::ListDevices);
             }
             Action::Open(p) => {
                 st.lcd.page = p;
@@ -1247,7 +1298,9 @@ fn keyboard(
                 st.lcd = l;
             }
             Key::Escape => {
-                if st.learn.take().is_some() {
+                if st.audio_dialog.take().is_some() {
+                    // Esc closes AUDIO SETTINGS first (web)
+                } else if st.learn.take().is_some() {
                     out.popup("MIDI LEARN CANCELLED");
                 } else {
                     st.lcd.exit();

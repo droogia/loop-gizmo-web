@@ -10,12 +10,35 @@
 //! Real-time rules as in the app: after [`lg_init`] nothing here allocates.
 //! All exported functions run on the audio thread, one at a time.
 
-use loop_gizmo_core::{AudioIo, Controller, Engine, EngineConfig};
+use loop_gizmo_core::{AudioIo, Clip, Controller, Engine, EngineConfig, Job, Returned};
 use loop_gizmo_proto as proto;
 use std::cell::UnsafeCell;
 
 /// Largest block handled in one engine call; longer blocks are split.
 pub const MAX_BLOCK: usize = 4096;
+
+/// Notices waiting for the page (more are dropped).
+const NOTICES: usize = 16;
+
+/// An exported track being handed to the page in chunks.
+struct Export {
+    track: u8,
+    clip: Box<Clip>,
+    frames: usize,
+    reverse: bool,
+    sent: usize,
+}
+
+/// A zeroed clip, or None if the memory cannot grow (instead of aborting).
+fn try_clip(frames: usize) -> Option<Box<Clip>> {
+    let mut l: Vec<f32> = Vec::new();
+    let mut r: Vec<f32> = Vec::new();
+    l.try_reserve_exact(frames).ok()?;
+    r.try_reserve_exact(frames).ok()?;
+    l.resize(frames, 0.0);
+    r.resize(frames, 0.0);
+    Some(Box::new(Clip { l, r }))
+}
 
 /// Everything the module owns once initialised.
 pub struct Host {
@@ -31,6 +54,11 @@ pub struct Host {
     have_status: bool,
     in_peak: f32,
     out_peak: f32,
+    /// IMPORT: the clip the page is filling.
+    import: Option<(u8, Box<Clip>)>,
+    export: Option<Export>,
+    notices: [[u8; 2]; NOTICES],
+    n_notices: usize,
 }
 
 impl Host {
@@ -54,6 +82,142 @@ impl Host {
             have_status: false,
             in_peak: 0.0,
             out_peak: 0.0,
+            import: None,
+            export: None,
+            notices: [[0; 2]; NOTICES],
+            n_notices: 0,
+        }
+    }
+
+    fn notice(&mut self, n: proto::Notice) {
+        if self.n_notices < NOTICES {
+            self.notices[self.n_notices] = proto::encode_notice(n);
+            self.n_notices += 1;
+        }
+    }
+
+    // ---------------------------------------------------- IMPORT / EXPORT
+    //
+    // These run on the audio thread when the page asks (user actions); the
+    // clip allocation is the one exception to "no allocation after init".
+
+    /// Prepares a clip of `frames` for track `track`; the page then writes
+    /// into `import_buffer` and calls `import_commit`.
+    pub fn import_begin(&mut self, track: u8, frames: usize) -> bool {
+        if track as usize >= loop_gizmo_core::NUM_TRACKS || frames == 0 {
+            return false;
+        }
+        if self.import.is_some() {
+            self.notice(proto::Notice::Busy(track));
+            return false;
+        }
+        match try_clip(frames) {
+            Some(c) => {
+                self.import = Some((track, c));
+                true
+            }
+            None => {
+                self.notice(proto::Notice::NoMemory(track));
+                false
+            }
+        }
+    }
+
+    pub fn import_buffer(&mut self, ch: u32) -> Option<&mut [f32]> {
+        let (_, c) = self.import.as_mut()?;
+        Some(if ch == 0 { &mut c.l } else { &mut c.r })
+    }
+
+    /// Hands the filled clip to the engine.
+    pub fn import_commit(&mut self) -> bool {
+        let Some((track, clip)) = self.import.take() else {
+            return false;
+        };
+        if self.ctl.send_job(Job::Import { track, clip }).is_err() {
+            self.notice(proto::Notice::Busy(track));
+            return false;
+        }
+        true
+    }
+
+    /// Asks the engine for track `track` (its current length `frames`).
+    pub fn export_request(&mut self, track: u8, frames: usize) -> bool {
+        if track as usize >= loop_gizmo_core::NUM_TRACKS {
+            return false;
+        }
+        if frames == 0 {
+            self.notice(proto::Notice::ExportEmpty(track));
+            return false;
+        }
+        if self.export.is_some() {
+            self.notice(proto::Notice::Busy(track));
+            return false;
+        }
+        let Some(clip) = try_clip(frames) else {
+            self.notice(proto::Notice::NoMemory(track));
+            return false;
+        };
+        if self.ctl.send_job(Job::Export { track, clip }).is_err() {
+            self.notice(proto::Notice::Busy(track));
+            return false;
+        }
+        true
+    }
+
+    /// The export being handed over: (track, frames, reverse, frames sent).
+    pub fn export_state(&self) -> Option<(u8, usize, bool, usize)> {
+        self.export
+            .as_ref()
+            .map(|e| (e.track, e.frames, e.reverse, e.sent))
+    }
+
+    /// Channel `ch` of the export from the first frame not sent yet.
+    pub fn export_rest(&self, ch: u32) -> &[f32] {
+        match &self.export {
+            Some(e) => {
+                let c = if ch == 0 { &e.clip.l } else { &e.clip.r };
+                &c[e.sent..e.frames]
+            }
+            None => &[],
+        }
+    }
+
+    /// `n` more frames were copied out; frees the clip at the end.
+    pub fn export_advance(&mut self, n: usize) {
+        if let Some(e) = self.export.as_mut() {
+            e.sent = (e.sent + n).min(e.frames);
+            if e.sent >= e.frames {
+                self.export = None;
+            }
+        }
+    }
+
+    fn returned(&mut self) {
+        while let Some(r) = self.ctl.next_returned() {
+            match r {
+                Returned::Imported { track, ok, .. } => {
+                    self.notice(proto::Notice::Imported { track, ok })
+                }
+                Returned::Exported {
+                    track, frames: 0, ..
+                } => self.notice(proto::Notice::ExportEmpty(track)),
+                Returned::Exported {
+                    track,
+                    clip,
+                    frames,
+                    reverse,
+                } => {
+                    let frames = frames.min(clip.frames());
+                    self.export = Some(Export {
+                        track,
+                        clip,
+                        frames,
+                        reverse,
+                        sent: 0,
+                    })
+                }
+                Returned::Snapshot { .. } => {}
+            }
         }
     }
 
@@ -110,6 +274,7 @@ impl Host {
                 self.have_status = true;
             }
         }
+        self.returned();
     }
 
     pub fn command(&mut self, m: [f64; 4]) -> bool {
@@ -133,15 +298,19 @@ impl Host {
         Some(&self.status)
     }
 
-    /// `code * 256 + track`, or -1 when there is no event.
+    /// `code * 256 + track` of the next engine event or host notice, or -1.
     pub fn next_event(&mut self) -> i32 {
-        match self.ctl.next_event() {
-            Some(e) => {
-                let [c, k] = proto::encode_event(e);
-                c as i32 * 256 + k as i32
-            }
-            None => -1,
+        if let Some(e) = self.ctl.next_event() {
+            let [c, k] = proto::encode_event(e);
+            return c as i32 * 256 + k as i32;
         }
+        if self.n_notices > 0 {
+            let [c, k] = self.notices[0];
+            self.notices.copy_within(1..self.n_notices, 0);
+            self.n_notices -= 1;
+            return c as i32 * 256 + k as i32;
+        }
+        -1
     }
 
     pub fn next_overview(&mut self) -> Option<&[f32]> {
@@ -232,6 +401,74 @@ pub extern "C" fn lg_status() -> *const f64 {
     host()
         .and_then(|h| h.status())
         .map_or(std::ptr::null(), |s| s.as_ptr())
+}
+
+/// IMPORT: prepares `frames` for `track`. 1 = ready (write the channels at
+/// `lg_import_ptr`, then `lg_import_commit`), 0 = refused (a notice says why).
+#[no_mangle]
+pub extern "C" fn lg_import_begin(track: u32, frames: u32) -> i32 {
+    host().is_some_and(|h| h.import_begin(track.min(255) as u8, frames as usize)) as i32
+}
+
+#[no_mangle]
+pub extern "C" fn lg_import_ptr(ch: u32) -> *mut f32 {
+    host()
+        .and_then(|h| h.import_buffer(ch))
+        .map_or(std::ptr::null_mut(), |b| b.as_mut_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn lg_import_commit() -> i32 {
+    host().is_some_and(|h| h.import_commit()) as i32
+}
+
+/// EXPORT: asks the engine for `track` (`frames` = its current length).
+#[no_mangle]
+pub extern "C" fn lg_export_request(track: u32, frames: u32) -> i32 {
+    host().is_some_and(|h| h.export_request(track.min(255) as u8, frames as usize)) as i32
+}
+
+/// Track being exported, or -1.
+#[no_mangle]
+pub extern "C" fn lg_export_track() -> i32 {
+    host()
+        .and_then(|h| h.export_state())
+        .map_or(-1, |(t, ..)| t as i32)
+}
+
+#[no_mangle]
+pub extern "C" fn lg_export_frames() -> u32 {
+    host()
+        .and_then(|h| h.export_state())
+        .map_or(0, |(_, f, ..)| f as u32)
+}
+
+#[no_mangle]
+pub extern "C" fn lg_export_reverse() -> i32 {
+    host()
+        .and_then(|h| h.export_state())
+        .is_some_and(|(_, _, r, _)| r) as i32
+}
+
+/// Frames already copied out.
+#[no_mangle]
+pub extern "C" fn lg_export_sent() -> u32 {
+    host()
+        .and_then(|h| h.export_state())
+        .map_or(0, |(.., s)| s as u32)
+}
+
+/// Channel `ch` from the first frame not copied out yet.
+#[no_mangle]
+pub extern "C" fn lg_export_ptr(ch: u32) -> *const f32 {
+    host().map_or(std::ptr::null(), |h| h.export_rest(ch).as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn lg_export_advance(n: u32) {
+    if let Some(h) = host() {
+        h.export_advance(n as usize);
+    }
 }
 
 #[no_mangle]
