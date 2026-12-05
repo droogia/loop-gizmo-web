@@ -9,7 +9,7 @@ import init, {
   start, lg_status, lg_event, lg_overview, lg_ready, lg_error, lg_saved_settings,
 } from './pkg/loop_gizmo_gui.js';
 
-const VERSION = '0.2';
+const VERSION = '0.2.1';
 const MAX_LOOP_SECONDS = 60; // milestone 3 makes it a setting (30 s – 5 min)
 const OP_SET_AUTO_LATENCY = 15; // loop-gizmo-proto op::SET_AUTO_LATENCY
 
@@ -28,7 +28,23 @@ start(canvas);
 
 $('powerOn').addEventListener('click', powerOn);
 
+// Touch devices (tablet, phone): full screen + landscape, asked for during a
+// tap (browsers allow it only then). Back / swipe leaves full screen; the next
+// tap on the panel asks again.
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+
+function goFullscreen() {
+  const el = document.documentElement;
+  if (!TOUCH || document.fullscreenElement || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation?.lock?.('landscape'))
+    .catch(() => {}); // not allowed / not supported: stay as is
+}
+
+canvas.addEventListener('pointerdown', () => { if (node) goFullscreen(); });
+
 async function powerOn() {
+  goFullscreen(); // first, while the tap still counts as a user gesture
   const btn = $('powerOn');
   btn.disabled = true;
   const say = (t) => { $('powerMsg').textContent = t; };

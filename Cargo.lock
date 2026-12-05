@@ -1214,7 +1214,7 @@ dependencies = [
 
 [[package]]
 name = "loop-gizmo-engine"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "loop-gizmo-core",
  "loop-gizmo-proto",
@@ -1222,7 +1222,7 @@ dependencies = [
 
 [[package]]
 name = "loop-gizmo-gui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "eframe",
  "egui",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "loop-gizmo-proto"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "loop-gizmo-core",
  "serde",

@@ -57,7 +57,7 @@
 - `proto/src/lib.rs` — command codec (`op::*` codes, never renumber; decoding validates ranges and drops bad messages, levels are clamped), flat status / settings layout (`STATUS_LEN` 134, `SETTINGS_LEN` 58, `ST_*` indices), events (`[code, track]`), overviews (`[track, len, content×256, live×256]` f32). Round-trip tests. JavaScript does not decode anything: it passes the arrays between worklet and panel.
 - `web/worklet.js` — `AudioWorkletProcessor` `loop-gizmo`: gets the wasm bytes in `processorOptions`, instantiates them (async; silence until ready), copies input (mono → both sides) in / output out through `Float32Array` views (recreated if the memory buffer changes), posts `{type:'status', status, events, overviews}` every `round(sr/128/60)` blocks (newest overview per track, buffers transferred), `{type:'ready', …}`, `{type:'error', message}`.
 - `web/loop-gizmo.html` is the page; `web/index.html` is only a helper that forwards to it (owner's convention for GitHub Pages: the main HTML file keeps its own name).
-- `web/main.js` — POWER ON (AudioContext `latencyHint: 'interactive'`, getUserMedia with echo cancellation / noise suppression / AGC off, node with `channelCountMode: 'explicit'` so a mono mic feeds both sides), auto latency = track `latency` setting + `baseLatency` + `outputLatency` (refined in 0.3), canvas focus after start (keyboard).
+- `web/main.js` — POWER ON (AudioContext `latencyHint: 'interactive'`, getUserMedia with echo cancellation / noise suppression / AGC off, node with `channelCountMode: 'explicit'` so a mono mic feeds both sides), auto latency = track `latency` setting + `baseLatency` + `outputLatency` (refined in 0.3), canvas focus after start (keyboard). Touch devices (`pointer: coarse`): `requestFullscreen` + `screen.orientation.lock('landscape')` at POWER ON and at any later tap on the canvas while not full screen.
 - CI (`.github/workflows/ci.yml`): fmt, clippy `-D warnings`, tests, wasm-bindgen-cli at the Cargo.lock version (taiki-e/install-action), `tools/build-site.sh` (engine + gui wasm, wasm-bindgen `--target web` into `site/pkg`, `web/` files), `upload-pages-artifact` + `deploy-pages` (Pages source: GitHub Actions). `workflow_dispatch` for manual re-runs.
 
 ## Testing in this session (works, use it)
@@ -68,4 +68,5 @@
 ## Status (2026-12-05)
 
 - Milestone 1 (0.1) approved by the owner (deploy key + Pages set up, everything tested OK).
-- Milestone 2 (0.2) pushed; waiting for the owner's test.
+- Milestone 2 (0.2) tested OK by the owner on Windows Chrome and an Android phone; 0.2.1 added full screen + landscape on touch devices (owner's request). No tablet at hand yet. Owner: plan nothing phone-specific (the tablet is the target).
+- Loops are not kept across reloads until 0.5 (owner noticed; expected).

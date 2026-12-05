@@ -1,6 +1,6 @@
 # Loop Gizmo Web
 
-**Version 0.2** · 6-track loop station in the browser
+**Version 0.2.1** · 6-track loop station in the browser
 
 ▶ **Live: [https://droogia.github.io/loop-gizmo-web/](https://droogia.github.io/loop-gizmo-web/)**
 
@@ -34,7 +34,7 @@ b) The panel works as in the app (see the app's manual until this edition has it
 
 c) Keyboard: `1`–`6` pads, `Q` `W` `E` `R` `T` `Y` stop (hold: clear), `Space` ALL START/STOP, `Z` UNDO/REDO, `B` RHYTHM, `G` TAP TEMPO, arrows ◀ ▶, `Enter` ENTER, `Esc` EXIT.
 
-d) The panel fits the window (landscape works best). Click the version text next to the logo for diagnostics (window size, pixel ratio, audio).
+d) The panel fits the window (landscape works best). On a tablet or phone, POWER ON also switches to full screen in landscape (back leaves it; tap the panel to return). Click the version text next to the logo for diagnostics (window size, pixel ratio, audio).
 
 e) Not yet: AUDIO SETTINGS, MAX LOOP LENGTH (fixed at 1 minute per track, about 280 MB of memory at 48 kHz), IMPORT / EXPORT (0.3); tablet touch extras (0.4); MEMORY (0.5); MIDI (0.6).
 
@@ -87,6 +87,7 @@ GPL-3.0-or-later (see `LICENSE`), as the Loop Gizmo app.
 
 ## Version history
 
+- **0.2.1** — On touch devices (tablet, phone) POWER ON switches the page to full screen in landscape; a tap on the panel goes back to full screen after leaving it.
 - **0.2** — Milestone 2: the app's panel in the browser (egui / eframe, ported from loop-gizmo-app 1.0): LCD with MAIN, LOOP, SYSTEM MENU and TRACK pages, knobs, faders, pads with progress rings, waveforms, pan meters, hold-to-clear, pop-ups, keyboard shortcuts; the panel fits the window; engine settings kept in the browser and restored at the next visit (the engine starts from them); items of later versions shown dark grey; LOOP → SYNC dropped (no DAW). The temporary test page is gone.
 - **0.1** — Milestone 1: the Loop Gizmo engine (from loop-gizmo-app 1.0) compiled to WebAssembly and running in an AudioWorklet; message protocol between the page and the engine; temporary test page (POWER ON, six tracks with REC/PLAY and STOP / hold to clear, UNDO/REDO, ALL START/STOP, rhythm, tap tempo, pattern, input monitor, IN/OUT meters, reported latency); automatic build and publishing on GitHub Pages.
 
