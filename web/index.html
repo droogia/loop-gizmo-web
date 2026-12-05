@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop Gizmo Web 0.1 — engine test</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Loop Gizmo Web <span class="ver">0.1</span></h1>
+  <span class="note">Milestone 1: engine test page (the real panel comes in 0.2)</span>
+</header>
+
+<section id="power">
+  <button id="powerOn" class="big">POWER ON</button>
+  <p>Starts the audio and asks for the microphone. Use headphones.
+     Without a microphone the looper still runs (rhythm, silence recorded).</p>
+  <p id="powerMsg" class="msg"></p>
+</section>
+
+<main id="main" hidden>
+  <section class="info">
+    <div><b>Audio</b> <span id="audioInfo">–</span></div>
+    <div><b>Latency</b> <span id="latInfo">–</span></div>
+    <div><b>Loop</b> <span id="loopInfo">–</span></div>
+    <div class="meters">
+      <span>IN</span><div class="meter"><div id="mIn"></div></div>
+      <span>OUT</span><div class="meter"><div id="mOut"></div></div>
+    </div>
+    <div><b>Last event</b> <span id="lastEvent">–</span></div>
+  </section>
+
+  <section class="globals">
+    <button data-op="undo">UNDO / REDO<small>Z</small></button>
+    <button data-op="all">ALL START / STOP<small>Space</small></button>
+    <button data-op="rhythm" id="rhyBtn">RHYTHM START / STOP<small>B</small></button>
+    <button data-op="tap" id="tapBtn">TAP TEMPO<small>G</small></button>
+    <button data-op="pattern">NEXT PATTERN<small id="patName">ROCK</small></button>
+    <button data-op="monitor" id="monBtn">INPUT MONITOR<small id="monState">OFF</small></button>
+  </section>
+
+  <section id="tracks" class="tracks"></section>
+
+  <p class="help">Big button (or keys 1–6): record → overdub → play; on a stopped track, play.
+    STOP (keys Q W E R T Y): stop; hold for 1 s to clear the track.
+    Several buttons can be pressed at once on a touch screen.</p>
+</main>
+
+<script src="main.js"></script>
+</body>
+</html>

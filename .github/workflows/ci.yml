@@ -1,0 +1,89 @@
+# Tests, builds the web page (engine as WebAssembly) and publishes it on
+# GitHub Pages at every push to main.
+#
+# The engine code comes from the private repo droogia/loop-gizmo-app (see
+# Cargo.toml). The secret APP_DEPLOY_KEY holds the private half of a
+# read-only deploy key of that repo (README → "Building").
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the deploy key secret
+        env:
+          KEY: ${{ secrets.APP_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Secret APP_DEPLOY_KEY is missing: add the read-only deploy key of loop-gizmo-app (README, section Building)."
+            exit 1
+          fi
+
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.APP_DEPLOY_KEY }}
+
+      - name: Read loop-gizmo-app over SSH
+        run: git config --global url."ssh://git@github.com/droogia/loop-gizmo-app".insteadOf "https://github.com/droogia/loop-gizmo-app"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --release
+
+      - name: Build the engine (WebAssembly)
+        run: cargo build --release --target wasm32-unknown-unknown -p loop-gizmo-engine
+
+      - name: Assemble the site
+        run: |
+          mkdir -p site
+          cp -r web/. site/
+          cp target/wasm32-unknown-unknown/release/loop_gizmo_engine.wasm site/engine.wasm
+          ls -l site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

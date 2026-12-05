@@ -1,0 +1,13 @@
+[package]
+name = "loop-gizmo-proto"
+description = "Messages between the Loop Gizmo web page and its AudioWorklet engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+loop-gizmo-core.workspace = true

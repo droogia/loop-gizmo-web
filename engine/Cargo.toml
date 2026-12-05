@@ -1,0 +1,17 @@
+[package]
+name = "loop-gizmo-engine"
+description = "Loop Gizmo engine as a WebAssembly module for an AudioWorklet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+loop-gizmo-core.workspace = true
+loop-gizmo-proto = { path = "../proto" }
