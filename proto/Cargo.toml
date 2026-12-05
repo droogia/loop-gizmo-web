@@ -1,6 +1,6 @@
 [package]
 name = "loop-gizmo-proto"
-description = "Messages between the Loop Gizmo web page and its AudioWorklet engine"
+description = "Messages between the Loop Gizmo web page and its AudioWorklet engine; MIDI map"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,3 +11,7 @@ publish.workspace = true
 
 [dependencies]
 loop-gizmo-core.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

@@ -27,6 +27,7 @@ pub struct Host {
     out_r: Box<[f32]>,
     status: Box<[f64]>,
     overview: Box<[f32]>,
+    settings: Box<[f64]>,
     have_status: bool,
     in_peak: f32,
     out_peak: f32,
@@ -49,6 +50,7 @@ impl Host {
             out_r: z(),
             status: vec![0.0; proto::STATUS_LEN].into_boxed_slice(),
             overview: vec![0.0; proto::OVERVIEW_LEN].into_boxed_slice(),
+            settings: vec![0.0; proto::SETTINGS_LEN].into_boxed_slice(),
             have_status: false,
             in_peak: 0.0,
             out_peak: 0.0,
@@ -69,6 +71,18 @@ impl Host {
         } else {
             &self.out_r
         }
+    }
+
+    /// Buffer for [`Host::restore`] (`SETTINGS_LEN` numbers).
+    pub fn settings_buffer(&mut self) -> &mut [f64] {
+        &mut self.settings
+    }
+
+    /// Starts the engine from the settings in the settings buffer (saved by
+    /// the page). Call before the first block.
+    pub fn restore(&mut self) {
+        let s = proto::decode_settings(&self.settings);
+        self.engine.restore(&s, 0);
     }
 
     /// Runs the engine on the first `n` frames of the input buffers.
@@ -161,6 +175,25 @@ pub extern "C" fn lg_init(sample_rate: f64, max_loop_seconds: f64) -> i32 {
     // SAFETY: as in `host`.
     unsafe { *HOST.0.get() = Some(h) };
     1
+}
+
+/// Address of the settings buffer (`SETTINGS_LEN` doubles) for `lg_restore`.
+#[no_mangle]
+pub extern "C" fn lg_settings_ptr() -> *mut f64 {
+    host().map_or(std::ptr::null_mut(), |h| h.settings_buffer().as_mut_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn lg_settings_len() -> u32 {
+    proto::SETTINGS_LEN as u32
+}
+
+/// Starts the engine from the settings written to `lg_settings_ptr`.
+#[no_mangle]
+pub extern "C" fn lg_restore() {
+    if let Some(h) = host() {
+        h.restore();
+    }
 }
 
 /// Address of the input buffer of channel 0 (L) or 1 (R), `MAX_BLOCK` floats.

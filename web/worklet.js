@@ -1,7 +1,7 @@
 // Loop Gizmo — AudioWorklet processor.
 //
 // Runs the Rust engine (engine.wasm, crate `loop-gizmo-engine`) on the audio
-// thread. The page sends commands as {type: 'cmd', m: [op, a, b, c]}; about
+// thread, started from the saved settings (processorOptions.settings). The page sends commands as {type: 'cmd', m: [op, a, b, c]}; about
 // 60 times a second the processor posts back the newest status (Float64Array),
 // the events and the changed waveform overviews (layouts: crate
 // `loop-gizmo-proto`). Nothing else is shared with the page.
@@ -16,15 +16,20 @@ class LoopGizmoProcessor extends AudioWorkletProcessor {
     this.postEvery = Math.max(1, Math.round(sampleRate / 128 / 60));
     this.port.onmessage = (e) => this.onMessage(e.data);
     WebAssembly.instantiate(o.wasm, {}).then(
-      (r) => this.start(r.instance, o.maxLoopSeconds),
+      (r) => this.start(r.instance, o.maxLoopSeconds, o.settings),
       (err) => this.fail('LOAD: ' + err)
     );
   }
 
-  start(instance, maxLoopSeconds) {
+  start(instance, maxLoopSeconds, settings) {
     try {
       const ex = instance.exports;
       ex.lg_init(sampleRate, maxLoopSeconds);
+      // start from the settings the panel saved (if any)
+      if (settings && settings.length === ex.lg_settings_len()) {
+        new Float64Array(ex.memory.buffer, ex.lg_settings_ptr(), settings.length).set(settings);
+        ex.lg_restore();
+      }
       this.inL = ex.lg_in_ptr(0) >> 2;
       this.inR = ex.lg_in_ptr(1) >> 2;
       this.outL = ex.lg_out_ptr(0) >> 2;

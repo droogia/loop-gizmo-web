@@ -1,0 +1,34 @@
+[package]
+name = "loop-gizmo-gui"
+description = "The Loop Gizmo panel in the browser (egui, ported from the app's plugin editor)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+loop-gizmo-core = { workspace = true, features = ["serde"] }
+loop-gizmo-proto = { path = "../proto" }
+egui = "0.31"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+web-time = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Document", "Storage", "HtmlCanvasElement", "Element"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts", "x11"] }
+
+[dev-dependencies]
+loop-gizmo-engine = { path = "../engine" }

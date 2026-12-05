@@ -12,10 +12,10 @@
 //!    [`decode_event`]);
 //! d) an [`Overview`] is [`OVERVIEW_LEN`] `f32`s: `[track, len, content…, live…]`.
 //!
-//! Both ends use this crate (the worklet module and, from milestone 2, the
-//! panel), so the layout is defined once. The temporary test page of
-//! milestone 1 reads a few status fields by index from JavaScript: see the
-//! `ST_*` constants.
+//! Both ends use this crate (the worklet module and the panel), so the
+//! layout is defined once; JavaScript only passes the arrays along.
+
+pub mod midi;
 
 use loop_gizmo_core::track::RecNext;
 use loop_gizmo_core::{
@@ -242,7 +242,7 @@ pub const STATUS_LEN: usize = 16 + SETTINGS_LEN + NUM_TRACKS * TRACK_STATUS_LEN;
 pub const SETTINGS_LEN: usize = 9 + (2 + 2 * NUM_BANKS) + (1 + 2 * NUM_BANKS) + NUM_TRACKS * 5;
 const TRACK_STATUS_LEN: usize = 10;
 
-// Indices used by the JavaScript test page (milestone 1).
+// Indices of some status fields (tests, debugging).
 pub const ST_FRAME: usize = 0;
 pub const ST_SAMPLE_RATE: usize = 1;
 pub const ST_MASTER_LEN: usize = 2;
@@ -817,58 +817,5 @@ mod tests {
         let mut v = [0.0f32; OVERVIEW_LEN];
         encode_overview(&o, &mut v);
         assert_eq!(decode_overview(&v), o);
-    }
-}
-
-/// The milestone-1 test page (`web/main.js`) hard-codes some of these values.
-#[cfg(test)]
-mod js_constants {
-    use super::*;
-
-    #[test]
-    fn main_js_matches() {
-        let js = include_str!("../../web/main.js");
-        for needle in [
-            format!("const STATUS_LEN = {STATUS_LEN};"),
-            format!("TRACKS: {ST_TRACKS},"),
-            format!("SETTINGS: {ST_SETTINGS},"),
-            format!("IN_PEAK: {ST_IN_PEAK},"),
-            format!("OUT_PEAK: {ST_OUT_PEAK},"),
-            format!("TEMPO_LOCKED: {ST_TEMPO_LOCKED},"),
-            format!("LATENCY: {ST_LATENCY},"),
-            format!("RHYTHM_ON: {ST_RHYTHM_ON},"),
-            format!("BARS: {ST_BARS},"),
-            format!("MASTER_LEN: {ST_MASTER_LEN},"),
-            format!("SAMPLE_RATE: {ST_SAMPLE_RATE},"),
-            format!(
-                "PRESS: {}, STOP: {}, CLEAR: {}, UNDO_REDO: {}, ALL_START_STOP: {},",
-                op::PRESS,
-                op::STOP,
-                op::CLEAR,
-                op::UNDO_REDO,
-                op::ALL_START_STOP
-            ),
-            format!(
-                "RHYTHM_TOGGLE: {}, TAP_TEMPO: {}, NEXT_PATTERN: {}, SET_AUTO_LATENCY: {},",
-                op::RHYTHM_TOGGLE,
-                op::TAP_TEMPO,
-                op::NEXT_PATTERN,
-                op::SET_AUTO_LATENCY
-            ),
-            format!("SET_MONITOR: {},", op::SET_MONITOR),
-        ] {
-            assert!(
-                js.contains(&needle),
-                "web/main.js should contain `{needle}`"
-            );
-        }
-        let names: Vec<_> = loop_gizmo_core::rhythm::PATTERNS
-            .iter()
-            .map(|p| format!("'{}'", p.name))
-            .collect();
-        assert!(
-            js.replace("\n  ", " ").contains(&names.join(", ")),
-            "pattern names"
-        );
     }
 }

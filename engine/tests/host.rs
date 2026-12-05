@@ -133,6 +133,22 @@ fn record_overdub_undo_through_the_protocol() {
 }
 
 #[test]
+fn restores_saved_settings() {
+    let mut h = Host::new(SR, 2.0);
+    let mut s = loop_gizmo_core::Settings::default();
+    s.tracks[3].level = 0.25;
+    s.pattern = 4;
+    s.tempo = 99.0;
+    proto::encode_settings(&s, h.settings_buffer());
+    h.restore();
+    h.process(N);
+    let st = proto::decode_status(h.status().unwrap());
+    assert_eq!(st.settings.tracks[3].level, 0.25);
+    assert_eq!(st.settings.pattern, 4);
+    assert_eq!(st.tempo, 99.0);
+}
+
+#[test]
 fn bad_commands_are_refused() {
     let mut r = Rig::new();
     assert!(!r.h.command([proto::op::PRESS as f64, 9.0, 0.0, 0.0]));

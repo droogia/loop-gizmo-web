@@ -1,6 +1,6 @@
 # Loop Gizmo Web
 
-**Version 0.1** · 6-track loop station in the browser
+**Version 0.2** · 6-track loop station in the browser
 
 ▶ **Live: [https://droogia.github.io/loop-gizmo-web/](https://droogia.github.io/loop-gizmo-web/)**
 
@@ -10,12 +10,12 @@ It is meant for playing on its own, on a computer or an **Android tablet**: the 
 
 ## Status
 
-Version 0.1 is **milestone 1**: the engine runs in the browser, published on GitHub Pages. The page is a **temporary test page** with plain buttons (record / overdub / play, stop and clear, undo, rhythm, tap tempo, input monitor, meters) to check audio and latency on a computer and on a tablet. The real panel, the same as the app's, arrives in 0.2.
+Version 0.2 is **milestone 2**: the app's panel (LCD with its menus, knobs, faders, the six track strips with waveforms and progress rings) runs in the browser, drawn with the same code as the app, and plays with the mouse and the computer keyboard. The engine settings are kept in the browser and come back at the next visit. Menu items that later versions bring are shown dark grey (tooltip: which version).
 
 | # | Milestone | State |
 |---|---|---|
 | 1 | Engine in an AudioWorklet, GitHub Pages, test page | ✅ v0.1 |
-| 2 | The app's panel (LCD, knobs, faders, pads) in the browser, mouse and keyboard | next |
+| 2 | The app's panel (LCD, knobs, faders, pads) in the browser, mouse and keyboard | ✅ v0.2 |
 | 3 | Browser audio: LATENCY COMP AUTO, AUDIO SETTINGS, MAX LOOP LENGTH, IMPORT / EXPORT, screen wake lock | |
 | 4 | Tablet: installable app (PWA), fit to the screen, long-press and drag, multi-touch | |
 | 5 | MEMORY in the browser, last session restored, EXPORT / IMPORT MEMORY (.zip, same layout as the app) | |
@@ -26,27 +26,31 @@ Version 0.1 is **milestone 1**: the engine runs in the browser, published on Git
 
 Chrome or Edge (Windows, Linux, macOS), Firefox, and **Chrome on Android**. MIDI control (milestone 6) works in Chrome, Edge and Firefox on computers and in Chrome on Android, not on iPhone / iPad. Use headphones when recording from a microphone; the browser asks for microphone access when you press POWER ON.
 
-## Using the test page (0.1)
+## Using it (0.2)
 
-a) Press **POWER ON** and allow the microphone.
+a) Open the link and press **POWER ON**; allow the microphone.
 
-b) Each track has a big **REC / PLAY** button (record → overdub → play; a stopped track plays) and **STOP** (hold 1 s to clear: the button fills up red). Keyboard: `1`–`6` and `Q` `W` `E` `R` `T` `Y`, `Space` ALL START/STOP, `Z` UNDO/REDO, `B` RHYTHM, `G` TAP TEMPO.
+b) The panel works as in the app (see the app's manual until this edition has its own, at 1.0): the big pad of each track records → overdubs → plays, ■ stops (hold 1 s: clear, a red ring counts down), MENU / LOOP / TRACK open the LCD pages (click an item to change it, Shift-click or right-click for the previous value, ◀ ▶ and ENTER work too), knobs turn with a vertical drag or the mouse wheel (double-click: default), faders follow the pointer.
 
-c) The top box shows the sample rate, the latency the browser reports (used by LATENCY COMP AUTO), the master loop, IN / OUT meters and the last engine message.
+c) Keyboard: `1`–`6` pads, `Q` `W` `E` `R` `T` `Y` stop (hold: clear), `Space` ALL START/STOP, `Z` UNDO/REDO, `B` RHYTHM, `G` TAP TEMPO, arrows ◀ ▶, `Enter` ENTER, `Esc` EXIT.
 
-d) MAX LOOP LENGTH is fixed at 60 seconds per track in this version (about 276 MB of memory at 48 kHz).
+d) The panel fits the window (landscape works best). Click the version text next to the logo for diagnostics (window size, pixel ratio, audio).
+
+e) Not yet: AUDIO SETTINGS, MAX LOOP LENGTH (fixed at 1 minute per track, about 280 MB of memory at 48 kHz), IMPORT / EXPORT (0.3); tablet touch extras (0.4); MEMORY (0.5); MIDI (0.6).
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
 | `engine/` | `loop-gizmo-engine`: the engine as a WebAssembly module for the AudioWorklet (`lg_*` functions, no JavaScript glue) |
-| `proto/` | `loop-gizmo-proto`: the messages between the page and the worklet (commands, status, events, waveform overviews as plain numbers) |
+| `gui/` | `loop-gizmo-gui`: the panel (egui / eframe), ported from the app's plugin editor (`panel.rs`, `lcd.rs`, `widgets.rs`) |
+| `proto/` | `loop-gizmo-proto`: the messages between the page and the worklet (commands, status, events, waveform overviews as plain numbers); the MIDI map |
+| `tools/build-site.sh` | Builds the site (`site/`): both WebAssembly modules, wasm-bindgen, the files of `web/` |
 | `web/` | The page: `loop-gizmo.html` (`index.html` only forwards to it), `main.js`, `style.css`, `worklet.js` (the AudioWorklet processor) |
 | `.github/workflows/ci.yml` | Tests, builds the WebAssembly engine and publishes the site on GitHub Pages |
 | `CLAUDE.md` | Rules and architecture notes for future work |
 
-The engine itself (`loop-gizmo-core`) is not copied here: the build takes it from [droogia/loop-gizmo-app](https://github.com/droogia/loop-gizmo-app) at a fixed commit (see `Cargo.toml`).
+The engine itself (`loop-gizmo-core`) is not copied here: the build takes it from [droogia/loop-gizmo-app](https://github.com/droogia/loop-gizmo-app) at a fixed commit (see `Cargo.toml`). The panel files are ported from the app (they depend on the plugin framework there); `CLAUDE.md` records from which app version.
 
 ## Building
 
@@ -70,11 +74,12 @@ With Rust installed and read access to loop-gizmo-app:
 
 ```
 rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version <the wasm-bindgen version in Cargo.lock>
 cargo test --workspace
-cargo build --release --target wasm32-unknown-unknown -p loop-gizmo-engine
+./tools/build-site.sh
 ```
 
-Then copy `web/` to a folder, add `target/wasm32-unknown-unknown/release/loop_gizmo_engine.wasm` to it as `engine.wasm`, and serve the folder over HTTP (for example `python -m http.server`): the microphone and AudioWorklet need `http://localhost` or HTTPS, not a `file://` page.
+Then serve the `site/` folder over HTTP (for example `cd site` and `python -m http.server`) and open `http://localhost:8000/`: the microphone and AudioWorklet need `http://localhost` or HTTPS, not a `file://` page. On Windows run the script from Git Bash.
 
 ## Licence
 
@@ -82,6 +87,7 @@ GPL-3.0-or-later (see `LICENSE`), as the Loop Gizmo app.
 
 ## Version history
 
+- **0.2** — Milestone 2: the app's panel in the browser (egui / eframe, ported from loop-gizmo-app 1.0): LCD with MAIN, LOOP, SYSTEM MENU and TRACK pages, knobs, faders, pads with progress rings, waveforms, pan meters, hold-to-clear, pop-ups, keyboard shortcuts; the panel fits the window; engine settings kept in the browser and restored at the next visit (the engine starts from them); items of later versions shown dark grey; LOOP → SYNC dropped (no DAW). The temporary test page is gone.
 - **0.1** — Milestone 1: the Loop Gizmo engine (from loop-gizmo-app 1.0) compiled to WebAssembly and running in an AudioWorklet; message protocol between the page and the engine; temporary test page (POWER ON, six tracks with REC/PLAY and STOP / hold to clear, UNDO/REDO, ALL START/STOP, rhythm, tap tempo, pattern, input monitor, IN/OUT meters, reported latency); automatic build and publishing on GitHub Pages.
 
 *Loop Gizmo is an independent project and is not affiliated with any hardware manufacturer.*

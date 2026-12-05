@@ -60,15 +60,16 @@ jobs:
       - name: Tests
         run: cargo test --workspace --release
 
-      - name: Build the engine (WebAssembly)
-        run: cargo build --release --target wasm32-unknown-unknown -p loop-gizmo-engine
+      - name: wasm-bindgen version (from Cargo.lock)
+        id: wb
+        run: echo "version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
 
-      - name: Assemble the site
-        run: |
-          mkdir -p site
-          cp -r web/. site/
-          cp target/wasm32-unknown-unknown/release/loop_gizmo_engine.wasm site/engine.wasm
-          ls -l site
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wb.outputs.version }}
+
+      - name: Build the site (engine + panel as WebAssembly)
+        run: ./tools/build-site.sh
 
       - uses: actions/upload-pages-artifact@v4
         with:
