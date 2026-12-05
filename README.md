@@ -42,7 +42,7 @@ d) MAX LOOP LENGTH is fixed at 60 seconds per track in this version (about 276 M
 |---|---|
 | `engine/` | `loop-gizmo-engine`: the engine as a WebAssembly module for the AudioWorklet (`lg_*` functions, no JavaScript glue) |
 | `proto/` | `loop-gizmo-proto`: the messages between the page and the worklet (commands, status, events, waveform overviews as plain numbers) |
-| `web/` | The page: `index.html`, `main.js`, `style.css`, `worklet.js` (the AudioWorklet processor) |
+| `web/` | The page: `loop-gizmo.html` (`index.html` only forwards to it), `main.js`, `style.css`, `worklet.js` (the AudioWorklet processor) |
 | `.github/workflows/ci.yml` | Tests, builds the WebAssembly engine and publishes the site on GitHub Pages |
 | `CLAUDE.md` | Rules and architecture notes for future work |
 
