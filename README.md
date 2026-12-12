@@ -1,6 +1,6 @@
 # Loop Gizmo Web
 
-**Version 0.3** · 6-track loop station in the browser
+**Version 0.3.1** · 6-track loop station in the browser
 
 ▶ **Live: [https://droogia.github.io/loop-gizmo-web/](https://droogia.github.io/loop-gizmo-web/)**
 
@@ -95,6 +95,7 @@ GPL-3.0-or-later (see `LICENSE`), as the Loop Gizmo app.
 
 ## Version history
 
+- **0.3.1** — IMPORT AUDIO: the file picker lists only audio types, so Android no longer offers the camera.
 - **0.3** — Milestone 3: IMPORT AUDIO (browser decoding, any rate) and EXPORT WAV (24-bit download), moved between page and engine in chunks; AUDIO SETTINGS window (microphone or none, mono / stereo input, output device where supported; kept for the next visit); MAX LOOP LENGTH 30 s – 5 min (default 1 min, kept; a new engine is built while the old one plays on, and a refusal for lack of memory changes nothing); LATENCY COMP AUTO from the browser's input + output latency, followed while it changes; screen wake lock; Esc / EXIT also close AUDIO SETTINGS; the panel's windows always dark.
 - **0.2.1** — On touch devices (tablet, phone) POWER ON switches the page to full screen in landscape; a tap on the panel goes back to full screen after leaving it.
 - **0.2** — Milestone 2: the app's panel in the browser (egui / eframe, ported from loop-gizmo-app 1.0): LCD with MAIN, LOOP, SYSTEM MENU and TRACK pages, knobs, faders, pads with progress rings, waveforms, pan meters, hold-to-clear, pop-ups, keyboard shortcuts; the panel fits the window; engine settings kept in the browser and restored at the next visit (the engine starts from them); items of later versions shown dark grey; LOOP → SYNC dropped (no DAW). The temporary test page is gone.

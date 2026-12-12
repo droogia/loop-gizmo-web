@@ -75,4 +75,6 @@
 - Milestone 1 (0.1) approved by the owner (deploy key + Pages set up, everything tested OK).
 - Milestone 2 (0.2) tested OK by the owner on Windows Chrome and an Android phone; 0.2.1 added full screen + landscape on touch devices (owner's request). No tablet at hand yet. Owner: plan nothing phone-specific (the tablet is the target).
 - Loops are not kept across reloads until 0.5 (owner noticed; expected).
-- 0.2 approved (tablet tested by the owner: "everything working"). Milestone 3 (0.3) pushed; waiting for the owner's test.
+- 0.2 approved (tablet tested by the owner: "everything working").
+- 0.3 tested by the owner: OK except (a) IMPORT on the Android tablet opened the camera (fixed in 0.3.1: `accept` lists audio types only, no `audio/*`, no .webm / .opus) and (b) recordings sound a little late on the tablet (browser-reported latency too low; LATENCY TEST proposed, owner has not decided yet; workaround: fixed LATENCY COMP). MAX LOOP LENGTH not tried yet.
+- Next (owner's request, 2026-12-12): loop TRIM per track, in the app first (1.1) then here (see the app's CLAUDE.md).
