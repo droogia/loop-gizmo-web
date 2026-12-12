@@ -254,7 +254,7 @@ pub fn decode_command(m: [f64; 4]) -> Option<Command> {
 pub const STATUS_LEN: usize = 17 + SETTINGS_LEN + NUM_TRACKS * TRACK_STATUS_LEN;
 /// Number of `f64`s in encoded [`Settings`].
 pub const SETTINGS_LEN: usize = 9 + (2 + 2 * NUM_BANKS) + (1 + 2 * NUM_BANKS) + NUM_TRACKS * 5;
-const TRACK_STATUS_LEN: usize = 14;
+const TRACK_STATUS_LEN: usize = 15;
 
 // Indices of some status fields (tests, debugging).
 pub const ST_FRAME: usize = 0;
@@ -479,6 +479,7 @@ pub fn encode_status(s: &Status, out: &mut [f64]) {
         w.put(if t.trim.is_some() { a as f64 } else { -1.0 });
         w.put(n as f64);
         w.put(b(t.trimmable));
+        w.put(b(t.master));
     }
     debug_assert_eq!(w.i, STATUS_LEN);
 }
@@ -534,6 +535,7 @@ pub fn decode_status(v: &[f64]) -> Status {
             (a >= 0.0 && n >= 1.0).then_some((a as u16, n as u16))
         },
         trimmable: r.on(),
+        master: r.on(),
     });
     Status {
         frame,
@@ -806,6 +808,7 @@ mod tests {
             full_len: 192_000,
             trim: Some((2, 4)),
             trimmable: true,
+            master: true,
         };
         tracks[3].state = TrackState::Wait;
         tracks[3].rec_next = Some(RecNext::Play);
@@ -879,7 +882,7 @@ mod tests {
         let mut v = [0.0; SETTINGS_LEN];
         encode_settings(&s, &mut v);
         assert_eq!(decode_settings(&v), s);
-        assert_eq!(STATUS_LEN, 159);
+        assert_eq!(STATUS_LEN, 165);
     }
 
     #[test]

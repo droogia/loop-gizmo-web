@@ -15,7 +15,7 @@ import init, {
   lg_saved_settings, lg_saved_max_loop,
 } from './pkg/loop_gizmo_gui.js';
 
-const VERSION = '0.3.4';
+const VERSION = '0.3.5';
 const MAX_LOOP_DEFAULT = 60; // seconds (the panel's MAX LOOP LENGTH choices: 30 s – 5 min)
 const OP_SET_AUTO_LATENCY = 15; // loop-gizmo-proto op::SET_AUTO_LATENCY
 const AUDIO_KEY = 'loop-gizmo-web/audio';

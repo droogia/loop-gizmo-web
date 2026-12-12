@@ -1284,12 +1284,13 @@ mod tests {
     #[test]
     fn latency_cycles_both_ways() {
         assert_eq!(cycle_latency(LatencyMode::Auto, 1), LatencyMode::Ms(0));
-        assert_eq!(cycle_latency(LatencyMode::Auto, -1), LatencyMode::Ms(100));
-        assert_eq!(cycle_latency(LatencyMode::Ms(100), 1), LatencyMode::Auto);
+        assert_eq!(cycle_latency(LatencyMode::Auto, -1), LatencyMode::Ms(300));
+        assert_eq!(cycle_latency(LatencyMode::Ms(300), 1), LatencyMode::Auto);
         assert_eq!(cycle_latency(LatencyMode::Ms(5), -1), LatencyMode::Ms(0));
         assert_eq!(cycle_latency(LatencyMode::Ms(37), 1), LatencyMode::Ms(40));
         assert_eq!(cycle_latency(LatencyMode::Ms(37), -1), LatencyMode::Ms(30));
-        assert_eq!(cycle_latency(LatencyMode::Ms(140), 1), LatencyMode::Auto);
+        assert_eq!(cycle_latency(LatencyMode::Ms(112), 1), LatencyMode::Ms(120));
+        assert_eq!(cycle_latency(LatencyMode::Ms(340), 1), LatencyMode::Auto);
     }
 
     #[test]

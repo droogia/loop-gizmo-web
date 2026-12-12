@@ -1,6 +1,6 @@
 # Loop Gizmo Web
 
-**Version 0.3.4** · 6-track loop station in the browser
+**Version 0.3.5** · 6-track loop station in the browser
 
 ▶ **Live: [https://droogia.github.io/loop-gizmo-web/](https://droogia.github.io/loop-gizmo-web/)**
 
@@ -95,6 +95,7 @@ GPL-3.0-or-later (see `LICENSE`), as the Loop Gizmo app.
 
 ## Version history
 
+- **0.3.5** — From loop-gizmo-app 1.4: grey **M** on the master track's strip; LATENCY COMP choices up to 300 ms (a measured 112 ms now steps to 120 instead of AUTO).
 - **0.3.4** — LOOP → LATENCY TEST (from loop-gizmo-app 1.3): six short beeps through the speaker, the microphone listens, LATENCY COMP is set to the measured round trip (for the tablet's late recordings).
 - **0.3.3** — From loop-gizmo-app 1.2: TRIM in whole bars (strips show bars instead of beats); clearing the master track promotes the shortest untrimmed track that all other loops fit (leftmost if tied); a late REC press waits for the next loop start unless it is within about half a beat (12 % of a bar instead of 12 % of the master).
 - **0.3.2** — TRIM per track (from loop-gizmo-app 1.1): START / END ◀ ▶ at the bottom right of each strip choose the beats that play (whole multiples or even divisions of the master loop, kept in step with it; trimmed-out parts dimmed in the waveform; not on the master track, no undo step). EXPORT WAV keeps only the part that plays.

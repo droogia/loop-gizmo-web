@@ -1,4 +1,4 @@
-//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit 6d75d51d (app 1.3).
+//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit a0b33321 (app 1.4).
 //! Web changes: the engine is `st.remote` (AudioWorklet) instead of the
 //! plugin's shared controller; no DAW parameters for pattern / FX type /
 //! tempo, no host SYNC; IMPORT / EXPORT, MAX LOOP LENGTH and AUDIO SETTINGS
@@ -1150,6 +1150,19 @@ fn strip(
             FontId::proportional(28.0),
             col,
         );
+        // the master loop's track: a grey bold M in the same column, at the
+        // pad's top-left corner
+        if t.master {
+            for dx in [0.0, 0.8] {
+                p.text(
+                    egui::pos2(a_x + dx, pr.top() + 26.0),
+                    egui::Align2::CENTER_CENTER,
+                    "M",
+                    FontId::proportional(26.0),
+                    col,
+                );
+            }
+        }
     }
     if t.full_len > 0 && t.state != TrackState::Rec {
         trim_controls(ui, r, pr, k, &t, s, out);
