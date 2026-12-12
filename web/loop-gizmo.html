@@ -3,23 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Loop Gizmo Web 0.3.5</title>
+<title>Loop Gizmo Web 0.4</title>
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1d1f23">
 </head>
 <body>
 <canvas id="panel"></canvas>
 
 <div id="power">
   <div class="box">
-    <h1>LOOP GIZMO <span>web 0.3.5</span></h1>
+    <h1>LOOP GIZMO <span>web 0.4</span></h1>
     <p>6-track loop station</p>
     <button id="powerOn">POWER ON</button>
     <p class="small">Starts the audio and asks for the microphone. Use headphones.<br>
       Without a microphone the looper still runs (rhythm, silence recorded).</p>
     <p id="powerMsg" class="msg"></p>
+    <button id="install" hidden>INSTALL AS APP</button>
   </div>
 </div>
+
+<div id="rotate"><p>Turn the tablet sideways<br><span>Loop Gizmo works in landscape</span></p></div>
 
 <script type="module" src="main.js"></script>
 </body>

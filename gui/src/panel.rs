@@ -1,4 +1,4 @@
-//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit a0b33321 (app 1.4).
+//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit fa6fdddd (app 1.4.1); touch targets (web only) marked `touch::`.
 //! Web changes: the engine is `st.remote` (AudioWorklet) instead of the
 //! plugin's shared controller; no DAW parameters for pattern / FX type /
 //! tempo, no host SYNC; IMPORT / EXPORT, MAX LOOP LENGTH and AUDIO SETTINGS
@@ -13,6 +13,7 @@
 //! UNDO/REDO, the four assignable knobs, TAP TEMPO, RHYTHM START/STOP); the six
 //! track strips. The thin utility strip on the far left belongs to `editor`.
 
+use crate::touch::{self, TouchAct};
 use egui::{self, Color32, FontId, Key, Pos2, Rect, Stroke, Vec2};
 use loop_gizmo_core::engine::{TEMPO_MAX, TEMPO_MIN};
 use loop_gizmo_core::rhythm::PATTERNS;
@@ -309,6 +310,8 @@ pub fn draw(
         .map(|(p, _)| p.clone());
     let audio = audio_info(st);
     let ctx = lcd_ctx(&midi_map, &s, params, st, audio);
+    // web: drag = wheel on the LCD (touch.rs)
+    touch::lcd_area(ui, rect(392.0, 56.0, 604.0, 236.0));
     actions.extend(lcd::draw(
         ui,
         rect(392.0, 56.0, 604.0, 236.0),
@@ -469,10 +472,12 @@ pub fn draw(
     let my = 340.0;
     for (i, b) in BANKS.iter().enumerate() {
         let lit = ifx.on && ifx.bank as usize == i;
+        let br = centred(X0 + 23.0 + 56.0 * i as f32, my, 46.0, 46.0);
+        touch::target(ui, br, TouchAct::Tap(Command::InputFxBankButton(i as u8)));
         if round_button(
             ui,
             id(&format!("in-bank{i}")),
-            centred(X0 + 23.0 + 56.0 * i as f32, my, 46.0, 46.0),
+            br,
             Icon::Text(b),
             lit,
             Avail::On,
@@ -487,6 +492,11 @@ pub fn draw(
             });
         }
     }
+    touch::target(
+        ui,
+        centred(338.0, my, 142.0, 58.0),
+        TouchAct::Tap(Command::AllStartStop),
+    );
     if pill_button(
         ui,
         id("all"),
@@ -502,6 +512,11 @@ pub fn draw(
     }
     let last = s.last_track.map(|k| s.tracks[k as usize]);
     let undo_lit = last.is_some_and(|t| t.can_undo || t.can_redo);
+    touch::target(
+        ui,
+        centred(480.0, my, 112.0, 58.0),
+        TouchAct::Tap(Command::UndoRedo),
+    );
     if pill_button(
         ui,
         id("undo"),
@@ -584,6 +599,11 @@ pub fn draw(
     // TAP TEMPO (LED on the beat), RHYTHM START/STOP
     let beat_led = lcd::beat_phase(&s) < 0.15;
     let tap_avail = if locked { Avail::Disabled } else { Avail::On };
+    touch::target(
+        ui,
+        centred(914.0, my, 122.0, 58.0),
+        TouchAct::Tap(Command::TapTempo),
+    );
     let r = pill_button(
         ui,
         id("tap"),
@@ -601,6 +621,11 @@ pub fn draw(
     if r.clicked() {
         out.cmd(Command::TapTempo);
     }
+    touch::target(
+        ui,
+        centred(1066.0, my, 152.0, 58.0),
+        TouchAct::Tap(Command::RhythmToggle),
+    );
     if pill_button(
         ui,
         id("rhythm"),
@@ -617,6 +642,11 @@ pub fn draw(
     for (i, b) in BANKS.iter().enumerate() {
         let lit = tfx.bank as usize == i;
         let x = X1 - 23.0 - 56.0 * (3 - i) as f32;
+        touch::target(
+            ui,
+            centred(x, my, 46.0, 46.0),
+            TouchAct::Tap(Command::TrackFxBank(i as u8)),
+        );
         if round_button(
             ui,
             id(&format!("tr-bank{i}")),
@@ -998,6 +1028,11 @@ fn strip(
 
     // FX / TRACK
     let fx_r = Rect::from_min_size(at(14.0, 16.0), Vec2::new(58.0, 32.0));
+    touch::target(
+        ui,
+        fx_r,
+        TouchAct::Tap(Command::SetTrackFx(k as u8, !ts.fx)),
+    );
     if pill_button(ui, id("fx"), fx_r, "FX", 15.0, ts.fx, Avail::On)
         .on_hover_text("Route this track through the active TRACK FX bank")
         .clicked()
@@ -1027,6 +1062,7 @@ fn strip(
 
     // ■ STOP, hold to clear
     let stop_r = Rect::from_center_size(at(42.0, 158.0), Vec2::splat(54.0));
+    touch::target(ui, stop_r, TouchAct::Stop(k));
     let stop = round_button(ui, id("stop"), stop_r, Icon::Stop, false, Avail::On);
     // egui stops reporting a press as "down on" the button after its 0.8 s
     // click timeout, so after the press we follow the mouse button (or key).
@@ -1065,6 +1101,7 @@ fn strip(
 
     // fader
     let fr = Rect::from_min_size(at(w - 58.0, 14.0), Vec2::new(42.0, 182.0));
+    touch::target(ui, fr, TouchAct::Fader(k));
     param_fader(ui, fr, params.level(k), setter).on_hover_text(format!(
         "TRACK {} level: {}",
         k + 1,
@@ -1127,6 +1164,7 @@ fn strip(
     let d = (w - 28.0).min(r.height() - 342.0);
     let pr = Rect::from_center_size(at(w / 2.0, 310.0 + d / 2.0), Vec2::splat(d));
     let col = state_color(t.state);
+    touch::target(ui, pr, TouchAct::Tap(Command::Press(k as u8)));
     if pad(ui, id("pad"), pr, &t, s, ts.one_shot, col).clicked() {
         st.sel = k;
         out.cmd(Command::Press(k as u8));
@@ -1155,7 +1193,7 @@ fn strip(
         if t.master {
             for dx in [0.0, 0.8] {
                 p.text(
-                    egui::pos2(a_x + dx, pr.top() + 26.0),
+                    egui::pos2(a_x + dx, pr.top() + 14.0),
                     egui::Align2::CENTER_CENTER,
                     "M",
                     FontId::proportional(26.0),

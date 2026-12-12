@@ -13,5 +13,9 @@ rm -rf site
 mkdir -p site
 cp -r web/. site/
 cp target/$T/release/loop_gizmo_engine.wasm site/engine.wasm
+# the service worker's cache is named after the page's VERSION (main.js)
+VERSION=$(sed -n "s/^const VERSION = '\(.*\)';/\1/p" web/main.js)
+test -n "$VERSION"
+sed -i "s/__VERSION__/$VERSION/" site/sw.js
 wasm-bindgen --target web --no-typescript --out-dir site/pkg target/$T/release/loop_gizmo_gui.wasm
 ls -l site site/pkg

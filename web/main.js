@@ -15,7 +15,7 @@ import init, {
   lg_saved_settings, lg_saved_max_loop,
 } from './pkg/loop_gizmo_gui.js';
 
-const VERSION = '0.3.5';
+const VERSION = '0.4';
 const MAX_LOOP_DEFAULT = 60; // seconds (the panel's MAX LOOP LENGTH choices: 30 s – 5 min)
 const OP_SET_AUTO_LATENCY = 15; // loop-gizmo-proto op::SET_AUTO_LATENCY
 const AUDIO_KEY = 'loop-gizmo-web/audio';
@@ -52,6 +52,25 @@ window.lgBridge = {
   applyAudio(json) { applyAudio(JSON.parse(json)); },
 };
 
+// Installable app + offline (sw.js); INSTALL AS APP where the browser offers it.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $('install').hidden = false;
+});
+$('install').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null;
+  $('install').hidden = true;
+});
+addEventListener('appinstalled', () => { $('install').hidden = true; });
+
 const canvas = $('panel');
 await init({ module_or_path: 'pkg/loop_gizmo_gui_bg.wasm?v=' + VERSION });
 start(canvas);
@@ -66,6 +85,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 function goFullscreen() {
   const el = document.documentElement;
   if (!TOUCH || document.fullscreenElement || !el.requestFullscreen) return;
+  if (matchMedia('(display-mode: fullscreen)').matches) return; // installed app
   el.requestFullscreen({ navigationUI: 'hide' })
     .then(() => screen.orientation?.lock?.('landscape'))
     .catch(() => {}); // not allowed / not supported: stay as is

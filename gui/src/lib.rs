@@ -11,6 +11,7 @@ pub mod lcd;
 pub mod panel;
 pub mod params;
 pub mod remote;
+pub mod touch;
 pub mod widgets;
 
 #[cfg(target_arch = "wasm32")]

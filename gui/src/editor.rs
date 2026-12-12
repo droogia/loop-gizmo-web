@@ -9,7 +9,7 @@
 //! ([`Storage`]); the engine runs in the AudioWorklet ([`Remote`]).
 
 use egui::{self, Color32, FontId, RichText, Stroke, TextStyle, Vec2};
-use loop_gizmo_core::{Overview, Settings, NUM_TRACKS};
+use loop_gizmo_core::{Command, Overview, Settings, NUM_TRACKS};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use web_time::Instant;
@@ -76,6 +76,8 @@ pub struct GuiState {
     pub confirm: Option<(crate::lcd::Action, Instant)>,
     /// AUDIO SETTINGS dialog draft.
     pub audio_dialog: Option<crate::audio_dialog::AudioConfig>,
+    /// Touch screens: fingers after the first, LCD drag (web only).
+    pub touches: crate::touch::Touches,
 }
 
 impl Default for GuiState {
@@ -93,6 +95,7 @@ impl Default for GuiState {
             meters: (0.0, 0.0, None),
             confirm: None,
             audio_dialog: None,
+            touches: Default::default(),
         }
     }
 }
@@ -146,6 +149,20 @@ impl App {
                 (screen.width() - content_w) / 2.0 - STRIP_W,
                 ((screen.height() - BASE_H) / 2.0).max(0.0),
             );
+        // other fingers (touch.rs), on the controls drawn last frame
+        let (mut cmds, mut levels) = (Vec::new(), Vec::new());
+        self.st
+            .touches
+            .apply(Instant::now(), &mut cmds, &mut levels);
+        for c in cmds {
+            if let Command::Press(k) = c {
+                self.st.sel = k as usize;
+            }
+            self.st.remote.send(c);
+        }
+        for (k, v) in levels {
+            ParamSetter.set_parameter_normalized(self.params.level(k), v);
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(PANEL_BG))
             .show(ctx, |ui| {
@@ -157,6 +174,10 @@ impl App {
                 );
                 crate::panel::draw(ui, origin, &ParamSetter, &self.params, &mut self.st);
             });
+        self.st.touches.set_targets(crate::touch::take_targets(ctx));
+        if self.st.touches.busy() {
+            ctx.request_repaint_after(Duration::from_millis(50));
+        }
         crate::audio_dialog::show(ctx, &mut self.st);
         if self.st.diag {
             diag_overlay(ctx, &diag_text(ctx, &self.st));

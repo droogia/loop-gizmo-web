@@ -51,3 +51,30 @@ h1 span { color: #9a9a9a; letter-spacing: 0; font-size: 18px; font-weight: norma
   box-shadow: 0 0 18px rgba(255, 176, 0, 0.35);
 }
 #powerOn:disabled { opacity: 0.5; }
+#install {
+  font: bold 18px system-ui, sans-serif;
+  color: #ddd;
+  background: #2c2f35;
+  border: 2px solid #666;
+  border-radius: 24px;
+  padding: 8px 26px;
+  cursor: pointer;
+}
+#install[hidden] { display: none; }
+/* touch devices held upright: ask to turn them (the panel is landscape) */
+#rotate {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: rgba(10, 11, 13, 0.92);
+  font: bold 28px/1.5 system-ui, sans-serif;
+  color: #ffb000;
+  z-index: 10;
+}
+#rotate span { font-weight: normal; font-size: 20px; color: #9a9a9a; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate { display: flex; }
+}

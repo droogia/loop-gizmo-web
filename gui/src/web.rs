@@ -153,6 +153,11 @@ impl Storage for LocalStorage {
 struct WebApp(App);
 
 impl eframe::App for WebApp {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let lcd = crate::touch::lcd_rect(ctx);
+        self.0.st.touches.rewrite(raw, lcd);
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let r = &mut self.0.st.remote;
         INBOX.with(|i| {
@@ -208,6 +213,7 @@ pub async fn start(canvas: web_sys::HtmlCanvasElement) -> Result<(), JsValue> {
             eframe::WebOptions::default(),
             Box::new(|cc| {
                 setup_style(&cc.egui_ctx);
+                crate::touch::no_egui_long_touch(&cc.egui_ctx);
                 CTX.with(|c| *c.borrow_mut() = Some(cc.egui_ctx.clone()));
                 Ok(Box::new(WebApp(App::new(Box::new(LocalStorage)))))
             }),

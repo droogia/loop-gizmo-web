@@ -1,6 +1,6 @@
 # Loop Gizmo Web
 
-**Version 0.3.5** · 6-track loop station in the browser
+**Version 0.4** · 6-track loop station in the browser
 
 ▶ **Live: [https://droogia.github.io/loop-gizmo-web/](https://droogia.github.io/loop-gizmo-web/)**
 
@@ -10,14 +10,14 @@ It is meant for playing on its own, on a computer or an **Android tablet**: the 
 
 ## Status
 
-Version 0.3 is **milestone 3**: the app's panel in the browser (since 0.2) with IMPORT / EXPORT, AUDIO SETTINGS, MAX LOOP LENGTH, LATENCY COMP AUTO from the browser's latencies, and the screen kept on while playing. Menu items that later versions bring are shown dark grey (tooltip: which version).
+Version 0.4 is **milestone 4**: the tablet edition. It installs as an app and works offline; several fingers can play at once; a drag on the LCD works like the mouse wheel; press and hold on the LCD works like a right-click. Since 0.3: IMPORT / EXPORT, AUDIO SETTINGS, MAX LOOP LENGTH, LATENCY COMP (AUTO or measured with LATENCY TEST), TRIM, and the screen kept on while playing. Menu items that later versions bring are shown dark grey (tooltip: which version).
 
 | # | Milestone | State |
 |---|---|---|
 | 1 | Engine in an AudioWorklet, GitHub Pages, test page | ✅ v0.1 |
 | 2 | The app's panel (LCD, knobs, faders, pads) in the browser, mouse and keyboard | ✅ v0.2 |
 | 3 | Browser audio: LATENCY COMP AUTO, AUDIO SETTINGS, MAX LOOP LENGTH, IMPORT / EXPORT, screen wake lock | ✅ v0.3 |
-| 4 | Tablet: installable app (PWA), fit to the screen, long-press and drag, multi-touch | |
+| 4 | Tablet: installable app (PWA), fit to the screen, long-press and drag, multi-touch | ✅ v0.4 |
 | 5 | MEMORY in the browser, last session restored, EXPORT / IMPORT MEMORY (.zip, same layout as the app) | |
 | 6 | MIDI control (notes and CCs), MIDI LEARN, MIDI MAP | |
 | 7 | Manual (EN / IT), screenshots | v1.0 |
@@ -26,7 +26,7 @@ Version 0.3 is **milestone 3**: the app's panel in the browser (since 0.2) with 
 
 Chrome or Edge (Windows, Linux, macOS), Firefox, and **Chrome on Android**. MIDI control (milestone 6) works in Chrome, Edge and Firefox on computers and in Chrome on Android, not on iPhone / iPad. Use headphones when recording from a microphone; the browser asks for microphone access when you press POWER ON.
 
-## Using it (0.3)
+## Using it (0.4)
 
 a) Open the link and press **POWER ON**; allow the microphone. On a tablet or phone the page also goes full screen in landscape (back leaves it; tap the panel to return). The screen stays on while the page is open.
 
@@ -44,7 +44,16 @@ g) **LOOP → LATENCY COMP AUTO** uses the input + output latency the browser re
 
 h) The panel fits the window (landscape works best). Click the version text next to the logo for diagnostics (window size, pixel ratio, audio).
 
-i) Not yet: tablet touch extras (0.4); MEMORY, and keeping the loops across visits (0.5); MIDI (0.6).
+i) **Install as an app**: press **INSTALL AS APP** in the POWER ON box when the browser offers it (Chrome / Edge), or use the browser menu (Chrome on Android: ⋮ → *Add to home screen* / *Install app*). The installed app opens full screen in landscape and works **offline**. A new version is picked up the next time the page or app is opened while online.
+
+j) **Touch** (tablet):
+  - j.1) the first finger works like the mouse (pads, buttons, knobs, faders, LCD);
+  - j.2) **more fingers at once**: pads (tap), ■ (touch = STOP, hold 1 s = CLEAR), FX, the bank buttons, ALL START/STOP, UNDO/REDO, TAP TEMPO, RHYTHM START/STOP (tap) and the faders (drag), e.g. hold a fader while tapping a pad;
+  - j.3) **drag up / down on an LCD item** = mouse wheel on that item (next / previous value; scrolls the MIDI MAP list later);
+  - j.4) **press and hold an LCD item** (0.6 s) = right-click (previous value);
+  - j.5) held upright, the tablet asks to be turned sideways.
+
+k) Not yet: MEMORY, and keeping the loops across visits (0.5); MIDI (0.6).
 
 ## Repository layout
 
@@ -54,7 +63,7 @@ i) Not yet: tablet touch extras (0.4); MEMORY, and keeping the loops across visi
 | `gui/` | `loop-gizmo-gui`: the panel (egui / eframe), ported from the app's plugin editor (`panel.rs`, `lcd.rs`, `widgets.rs`) |
 | `proto/` | `loop-gizmo-proto`: the messages between the page and the worklet (commands, status, events, waveform overviews as plain numbers); the MIDI map |
 | `tools/build-site.sh` | Builds the site (`site/`): both WebAssembly modules, wasm-bindgen, the files of `web/` |
-| `web/` | The page: `loop-gizmo.html` (`index.html` only forwards to it), `main.js`, `style.css`, `worklet.js` (the AudioWorklet processor) |
+| `web/` | The page: `loop-gizmo.html` (`index.html` only forwards to it), `main.js`, `style.css`, `worklet.js` (the AudioWorklet processor), `sw.js` (service worker: offline, install), `manifest.webmanifest` and the icons |
 | `.github/workflows/ci.yml` | Tests, builds the WebAssembly engine and publishes the site on GitHub Pages |
 | `CLAUDE.md` | Rules and architecture notes for future work |
 
@@ -95,6 +104,7 @@ GPL-3.0-or-later (see `LICENSE`), as the Loop Gizmo app.
 
 ## Version history
 
+- **0.4** — Milestone 4, tablet: installable app (web manifest, icons, service worker; INSTALL AS APP button where the browser offers it; opens full screen in landscape) that works offline; several fingers at once (pads, ■ with hold-to-clear, FX, banks, ALL START/STOP, UNDO/REDO, TAP TEMPO, RHYTHM, faders), and a held finger is no longer released when another one lifts; drag on an LCD item = mouse wheel; press and hold on an LCD item = right-click; a hint to turn the tablet when it is upright. The master track's M sits higher (app 1.4.1).
 - **0.3.5** — From loop-gizmo-app 1.4: grey **M** on the master track's strip; LATENCY COMP choices up to 300 ms (a measured 112 ms now steps to 120 instead of AUTO).
 - **0.3.4** — LOOP → LATENCY TEST (from loop-gizmo-app 1.3): six short beeps through the speaker, the microphone listens, LATENCY COMP is set to the measured round trip (for the tablet's late recordings).
 - **0.3.3** — From loop-gizmo-app 1.2: TRIM in whole bars (strips show bars instead of beats); clearing the master track promotes the shortest untrimmed track that all other loops fit (leftmost if tied); a late REC press waits for the next loop start unless it is within about half a beat (12 % of a bar instead of 12 % of the master).
