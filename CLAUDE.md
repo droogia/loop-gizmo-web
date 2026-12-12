@@ -33,11 +33,11 @@
 
 ## Shared engine
 
-- `loop-gizmo-core` comes from **droogia/loop-gizmo-app** (private) as a cargo git dependency at a fixed `rev` (workspace `Cargo.toml`); currently app **1.0**, commit `8a65d837`. Never copy it here. To pick up engine fixes, move `rev` forward and run the tests. The owner's rule: the app's code stays put (no refactors there for the web).
+- `loop-gizmo-core` comes from **droogia/loop-gizmo-app** (private) as a cargo git dependency at a fixed `rev` (workspace `Cargo.toml`); currently app **1.1**, commit `91c3eb19`. Never copy it here. To pick up engine fixes, move `rev` forward and run the tests. The owner's rule: the app's code stays put (no refactors there for the web).
 - CI reads the private repo with a read-only **deploy key**: secret `APP_DEPLOY_KEY` here, public key in loop-gizmo-app → Deploy keys; `webfactory/ssh-agent` + `url.insteadOf` rewrite https → ssh, `CARGO_NET_GIT_FETCH_WITH_CLI=true`. This session reads it over https through its own git access.
 - From milestone 2 the GUI files are **ported** (copied and adapted) from loop-gizmo-app's `plugin/src/` because they depend on nih-plug there. Keep them easy to compare (same names, structure, order); carry fixes over in both directions (owner accepted this). Each file's header says where it came from.
 
-### Ported files (from loop-gizmo-app commit `8a65d837`, app 1.0)
+### Ported files (from loop-gizmo-app commit `8a65d837`, app 1.0; `panel.rs` and `widgets.rs` synced to `91c3eb19`, app 1.1 TRIM)
 
 | Web file | App file | Changes |
 |---|---|---|
@@ -77,4 +77,4 @@
 - Loops are not kept across reloads until 0.5 (owner noticed; expected).
 - 0.2 approved (tablet tested by the owner: "everything working").
 - 0.3 tested by the owner: OK except (a) IMPORT on the Android tablet opened the camera (fixed in 0.3.1: `accept` lists audio types only, no `audio/*`, no .webm / .opus) and (b) recordings sound a little late on the tablet (browser-reported latency too low; LATENCY TEST proposed, owner has not decided yet; workaround: fixed LATENCY COMP). MAX LOOP LENGTH not tried yet.
-- Next (owner's request, 2026-12-12): loop TRIM per track, in the app first (1.1) then here (see the app's CLAUDE.md).
+- 0.3.2 (2026-12-12): loop TRIM per track, ported from app 1.1 (core rev moved; proto: op `TRIM_STEP` 38, events 8 Trimmed / 9 CannotTrim, track status + `full_len`, `trim` (first beat or -1, beats), `trimmable`: `TRACK_STATUS_LEN` 14, `STATUS_LEN` 158). Waiting for the owner's test. Still open: LATENCY TEST (owner has not decided), MAX LOOP LENGTH not tried by the owner; then 0.4.

@@ -67,6 +67,7 @@ pub mod op {
     pub const SET_GRID: u8 = 35;
     pub const ALL_START: u8 = 36;
     pub const ALL_STOP: u8 = 37;
+    pub const TRIM_STEP: u8 = 38;
 }
 
 fn b(v: bool) -> f64 {
@@ -142,6 +143,7 @@ pub fn encode_command(c: Command) -> [f64; 4] {
         SetGrid(g) => (op::SET_GRID, g.map_or(f64::NAN, |f| f as f64), 0.0, 0.0),
         AllStart => (op::ALL_START, 0.0, 0.0, 0.0),
         AllStop => (op::ALL_STOP, 0.0, 0.0, 0.0),
+        TrimStep { track, end, step } => (op::TRIM_STEP, track as f64, b(end), step as f64),
     };
     [o as f64, a, bb, cc]
 }
@@ -228,6 +230,15 @@ pub fn decode_command(m: [f64; 4]) -> Option<Command> {
         }),
         op::ALL_START => AllStart,
         op::ALL_STOP => AllStop,
+        op::TRIM_STEP => TrimStep {
+            track: trk(a)?,
+            end: on(bb),
+            step: match cc {
+                -1.0 => -1,
+                1.0 => 1,
+                _ => return None,
+            },
+        },
         _ => return None,
     })
 }
@@ -240,7 +251,7 @@ pub fn decode_command(m: [f64; 4]) -> Option<Command> {
 pub const STATUS_LEN: usize = 16 + SETTINGS_LEN + NUM_TRACKS * TRACK_STATUS_LEN;
 /// Number of `f64`s in encoded [`Settings`].
 pub const SETTINGS_LEN: usize = 9 + (2 + 2 * NUM_BANKS) + (1 + 2 * NUM_BANKS) + NUM_TRACKS * 5;
-const TRACK_STATUS_LEN: usize = 10;
+const TRACK_STATUS_LEN: usize = 14;
 
 // Indices of some status fields (tests, debugging).
 pub const ST_FRAME: usize = 0;
@@ -458,6 +469,11 @@ pub fn encode_status(s: &Status, out: &mut [f64]) {
         w.put(b(t.can_undo));
         w.put(b(t.can_redo));
         w.put(t.edits as f64);
+        w.put(t.full_len as f64);
+        let (a, n) = t.trim.unwrap_or((0, 0));
+        w.put(if t.trim.is_some() { a as f64 } else { -1.0 });
+        w.put(n as f64);
+        w.put(b(t.trimmable));
     }
     debug_assert_eq!(w.i, STATUS_LEN);
 }
@@ -505,6 +521,13 @@ pub fn decode_status(v: &[f64]) -> Status {
         can_undo: r.on(),
         can_redo: r.on(),
         edits: r.get() as u32,
+        full_len: r.get() as usize,
+        trim: {
+            let a = r.get();
+            let n = r.get();
+            (a >= 0.0 && n >= 1.0).then_some((a as u16, n as u16))
+        },
+        trimmable: r.on(),
     });
     Status {
         frame,
@@ -541,6 +564,8 @@ pub fn encode_event(e: Event) -> [u8; 2] {
         Event::NothingToUndo => [5, 0],
         Event::MaxLengthReached(k) => [6, k],
         Event::CannotRecord(k) => [7, k],
+        Event::Trimmed(k) => [8, k],
+        Event::CannotTrim(k) => [9, k],
     }
 }
 
@@ -554,6 +579,8 @@ pub fn decode_event(m: [u8; 2]) -> Option<Event> {
         5 => Event::NothingToUndo,
         6 => Event::MaxLengthReached(k),
         7 => Event::CannotRecord(k),
+        8 => Event::Trimmed(k),
+        9 => Event::CannotTrim(k),
         _ => return None,
     })
 }
@@ -682,6 +709,16 @@ mod tests {
             SetGrid(Some(123_456_789)),
             AllStart,
             AllStop,
+            TrimStep {
+                track: 2,
+                end: true,
+                step: -1,
+            },
+            TrimStep {
+                track: 5,
+                end: false,
+                step: 1,
+            },
         ]
     }
 
@@ -696,6 +733,7 @@ mod tests {
     fn bad_commands_are_dropped() {
         assert_eq!(decode_command([0.0, 0.0, 0.0, 0.0]), None);
         assert_eq!(decode_command([99.0, 0.0, 0.0, 0.0]), None);
+        assert_eq!(decode_command([op::TRIM_STEP as f64, 1.0, 1.0, 2.0]), None);
         assert_eq!(decode_command([op::PRESS as f64, 6.0, 0.0, 0.0]), None);
         assert_eq!(decode_command([op::PRESS as f64, 1.5, 0.0, 0.0]), None);
         assert_eq!(decode_command([op::PRESS as f64, f64::NAN, 0.0, 0.0]), None);
@@ -755,6 +793,9 @@ mod tests {
             can_undo: true,
             can_redo: false,
             edits: 9,
+            full_len: 192_000,
+            trim: Some((2, 4)),
+            trimmable: true,
         };
         tracks[3].state = TrackState::Wait;
         tracks[3].rec_next = Some(RecNext::Play);
@@ -799,9 +840,9 @@ mod tests {
         assert_eq!(v[ST_IN_PEAK], 0.5);
         assert_eq!(v[ST_OUT_PEAK], 0.25);
         assert_eq!(v[ST_SETTINGS + 3], 1.0); // monitor
-        assert_eq!(v[ST_TRACKS + 10], 3.0); // track 2 state = DUB
-        assert_eq!(v[ST_TRACKS + 10 + 1], 96_000.0);
-        assert_eq!(v[ST_TRACKS + 10 + 7], 1.0); // can_undo
+        assert_eq!(v[ST_TRACKS + TRACK_STATUS_LEN], 3.0); // track 2 state = DUB
+        assert_eq!(v[ST_TRACKS + TRACK_STATUS_LEN + 1], 96_000.0);
+        assert_eq!(v[ST_TRACKS + TRACK_STATUS_LEN + 7], 1.0); // can_undo
         let mut none = s;
         none.last_track = None;
         none.master.source = MasterSource::None;
@@ -827,7 +868,7 @@ mod tests {
         let mut v = [0.0; SETTINGS_LEN];
         encode_settings(&s, &mut v);
         assert_eq!(decode_settings(&v), s);
-        assert_eq!(STATUS_LEN, 134);
+        assert_eq!(STATUS_LEN, 158);
     }
 
     #[test]
@@ -840,6 +881,8 @@ mod tests {
             Event::NothingToUndo,
             Event::MaxLengthReached(5),
             Event::CannotRecord(0),
+            Event::Trimmed(3),
+            Event::CannotTrim(5),
         ] {
             assert_eq!(decode_event(encode_event(e)), Some(e));
         }

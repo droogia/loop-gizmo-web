@@ -1,4 +1,4 @@
-//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit 8a65d837 (app 1.0).
+//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit 91c3eb19 (app 1.1).
 //! Web changes: the engine is `st.remote` (AudioWorklet) instead of the
 //! plugin's shared controller; no DAW parameters for pattern / FX type /
 //! tempo, no host SYNC; IMPORT / EXPORT, MAX LOOP LENGTH and AUDIO SETTINGS
@@ -62,8 +62,15 @@ pub fn max_loop_mb(secs: u32, sample_rate: f64) -> u32 {
     (6.0 * 2.0 * 2.0 * 4.0 * sample_rate * secs as f64 / 1_048_576.0).round() as u32
 }
 
-fn event_text(e: Event) -> String {
+fn event_text(e: Event, s: Option<&Status>) -> String {
     match e {
+        Event::Trimmed(k) => match s.map(|s| s.tracks[k as usize % NUM_TRACKS].trim) {
+            Some(Some((a, 1))) => format!("TRACK {}: BEAT {}", k + 1, a + 1),
+            Some(Some((a, b))) => format!("TRACK {}: BEATS {}-{}", k + 1, a + 1, a + b),
+            Some(None) => format!("TRACK {}: WHOLE LOOP", k + 1),
+            None => format!("TRACK {} TRIMMED", k + 1),
+        },
+        Event::CannotTrim(k) => format!("TRACK {}: CANNOT TRIM MORE", k + 1),
         Event::TrackCleared(k) => format!("TRACK {} CLEARED", k + 1),
         Event::TempoLocked => "TEMPO LOCKED".into(),
         Event::Undo(k) => format!("UNDO TRACK {}", k + 1),
@@ -120,7 +127,7 @@ pub fn draw(
     }
     let status: Option<Status> = st.remote.poll().copied();
     while let Some(e) = st.remote.next_event() {
-        st.popup = Some((event_text(e), Instant::now()));
+        st.popup = Some((event_text(e, status.as_ref()), Instant::now()));
     }
     while let Some(n) = st.remote.next_notice() {
         st.popup = Some((notice_text(n), Instant::now()));
@@ -827,13 +834,122 @@ fn track_phase(t: &TrackStatus, s: &Status, one_shot: bool) -> Option<f32> {
         let m = s.master.len as i64;
         return (m > 0).then(|| emod(f - t.rec_origin, m) as f32 / m as f32);
     }
-    if t.len == 0 {
+    if t.full_len == 0 {
         return Some(0.0);
     }
+    let len = played_frames(t, s);
     if one_shot {
-        return Some((t.one_shot_pos as f32 / t.len as f32).clamp(0.0, 1.0));
+        return Some((t.one_shot_pos as f64 / len).clamp(0.0, 1.0) as f32);
     }
-    Some(emod(f - t.origin, t.len as i64) as f32 / t.len as f32)
+    Some(((f - t.origin) as f64).rem_euclid(len) as f32 / len as f32)
+}
+
+/// Frames of the part of a track that plays (TRIM aware; may be fractional).
+pub fn played_frames(t: &TrackStatus, s: &Status) -> f64 {
+    match t.trim {
+        Some((_, b)) if s.master.len > 0 => {
+            s.master.len as f64 * b as f64 / (4.0 * s.bars.max(1) as f64)
+        }
+        _ => t.full_len.max(1) as f64,
+    }
+}
+
+/// The played part as fractions (start, end) of the recorded loop.
+fn trim_span(t: &TrackStatus, s: &Status) -> (f32, f32) {
+    match t.trim {
+        Some((a, b)) if s.master.len > 0 && t.full_len > 0 => {
+            let beat = s.master.len as f64 / (4.0 * s.bars.max(1) as f64);
+            let full = t.full_len as f64;
+            (
+                (a as f64 * beat / full) as f32,
+                ((a + b) as f64 * beat / full).min(1.0) as f32,
+            )
+        }
+        _ => (0.0, 1.0),
+    }
+}
+
+/// TRIM, bottom right of a strip: the first and last beat that play, each
+/// with tiny ◀ ▶ (grey on the master track, which cannot be trimmed).
+#[allow(clippy::too_many_arguments)]
+fn trim_controls(
+    ui: &mut egui::Ui,
+    r: Rect,
+    pr: Rect,
+    k: usize,
+    t: &TrackStatus,
+    s: &Status,
+    out: &mut Out,
+) {
+    let Some(n) = beats(t, s) else { return };
+    let (first, last) = t
+        .trim
+        .map_or((1, n), |(a, b)| (a as i64 + 1, (a + b) as i64));
+    let avail = if t.trimmable {
+        Avail::On
+    } else {
+        Avail::Disabled
+    };
+    let col = if !t.trimmable {
+        Color32::from_gray(0x44)
+    } else if t.trim.is_some() {
+        Color32::from_gray(0xa8)
+    } else {
+        Color32::from_gray(0x66)
+    };
+    let x1 = r.right() - 8.0;
+    let rows = [
+        (
+            false,
+            first,
+            pr.bottom() - 2.0,
+            "TRIM START: first beat that plays (1 = the beginning).",
+        ),
+        (
+            true,
+            last,
+            pr.bottom() + 18.0,
+            "TRIM END: last beat that plays (the recorded beats = the end).",
+        ),
+    ];
+    for (end, val, y, tip) in rows {
+        let tip = if t.trimmable {
+            format!(
+                "{tip} The part that plays always fits the master loop: \
+                 a whole multiple or an even division of it. Nothing is deleted."
+            )
+        } else {
+            "The master track cannot be trimmed.".to_string()
+        };
+        let right = Rect::from_center_size(egui::pos2(x1 - 10.0, y), Vec2::new(20.0, 20.0));
+        let left = Rect::from_center_size(egui::pos2(x1 - 54.0, y), Vec2::new(20.0, 20.0));
+        for (step, rect) in [(-1i8, left), (1i8, right)] {
+            let id = egui::Id::new(("trim", k, end, step));
+            if mini_arrow(ui, id, rect, step < 0, avail)
+                .on_hover_text(&tip)
+                .clicked()
+            {
+                if t.trimmable {
+                    out.cmd(Command::TrimStep {
+                        track: k as u8,
+                        end,
+                        step,
+                    });
+                } else if matches!(t.state, TrackState::Rec | TrackState::Wait) {
+                    out.popup(format!("TRACK {}: RECORDING", k + 1));
+                } else {
+                    out.popup(format!("TRACK {}: MASTER, NO TRIM", k + 1));
+                }
+            }
+        }
+        ui.painter().text(
+            egui::pos2(x1 - 32.0, y),
+            egui::Align2::CENTER_CENTER,
+            val.to_string(),
+            FontId::proportional(15.0),
+            col,
+        );
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -952,13 +1068,21 @@ fn strip(
             TXT,
         );
     }
-    if t.len > 0 {
+    if t.full_len > 0 {
         let bars = if s.master.len > 0 {
-            (t.len as f64 / s.master.len as f64 * s.bars as f64).round() as i64
+            (t.full_len as f64 / s.master.len as f64 * s.bars as f64).round() as i64
         } else {
             0
         };
-        let len = format!("{:.2}s · {bars} bar", t.len as f64 / s.sample_rate);
+        let len = match t.trim {
+            // TRIM: the length of the part that plays
+            Some((_, b)) => format!(
+                "{:.2}s · {b} beat{}",
+                played_frames(&t, s) / s.sample_rate,
+                if b == 1 { "" } else { "s" }
+            ),
+            None => format!("{:.2}s · {bars} bar", t.full_len as f64 / s.sample_rate),
+        };
         p.text(
             at(w - 14.0, 224.0),
             egui::Align2::RIGHT_CENTER,
@@ -1010,6 +1134,9 @@ fn strip(
             col,
         );
     }
+    if t.full_len > 0 && t.state != TrackState::Rec {
+        trim_controls(ui, r, pr, k, &t, s, out);
+    }
     let mut label = t.state.label().to_string();
     if let (TrackState::Rec, Some(n)) = (t.state, t.rec_next) {
         label = format!("REC > {n:?}").to_uppercase();
@@ -1027,13 +1154,14 @@ fn strip(
     }
 }
 
-/// Beats in a track's loop (the master loop has 4 beats per bar), rounded.
+/// Beats in a track's recorded loop (the master loop has 4 beats per bar),
+/// rounded (TRIM does not change it).
 pub fn beats(t: &TrackStatus, s: &Status) -> Option<i64> {
-    if t.len == 0 || s.master.len == 0 {
+    if t.full_len == 0 || s.master.len == 0 {
         return None;
     }
     let beat = s.master.len as f64 / (4.0 * s.bars.max(1) as f64);
-    Some((t.len as f64 / beat).round().max(1.0) as i64)
+    Some((t.full_len as f64 / beat).round().max(1.0) as i64)
 }
 
 /// A barely visible horizontal pan meter: a dim slot with a centre tick and a
@@ -1195,11 +1323,31 @@ fn scope(
             );
         }
     }
+    // TRIM: the parts that do not play are dimmed
+    let (a, b) = trim_span(t, s);
+    let dim = Color32::from_black_alpha(170);
+    if a > 0.0 {
+        let x = rect.left() + a * size.x;
+        p.rect_filled(
+            Rect::from_min_max(rect.min, egui::pos2(x, rect.bottom())),
+            0.0,
+            dim,
+        );
+    }
+    if b < 1.0 {
+        let x = rect.left() + b * size.x;
+        p.rect_filled(
+            Rect::from_min_max(egui::pos2(x, rect.top()), rect.max),
+            0.0,
+            dim,
+        );
+    }
     let pos = match t.state {
         TrackState::Rec => Some((s.frame - t.rec_origin) as f32 / ov.len as f32),
         TrackState::Play | TrackState::Dub => {
             let ph = track_phase(t, s, one_shot).unwrap_or(0.0);
-            Some(if reverse { 1.0 - ph } else { ph })
+            let ph = if reverse { 1.0 - ph } else { ph };
+            Some(a + ph * (b - a))
         }
         _ => None,
     };

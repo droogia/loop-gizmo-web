@@ -1,4 +1,4 @@
-//! Ported from loop-gizmo-app `plugin/src/widgets.rs` at commit 8a65d837 (app 1.0).
+//! Ported from loop-gizmo-app `plugin/src/widgets.rs` at commit 91c3eb19 (app 1.1).
 //! Web changes: parameters from `crate::params` (stand-ins for nih-plug's).
 //!
 //! Panel widgets painted by hand: knobs, vertical faders, round and pill
@@ -582,5 +582,44 @@ pub fn square_button(
             egui::StrokeKind::Inside,
         );
     }
+    resp
+}
+
+/// Tiny frameless ◀ / ▶ (TRIM): a small triangle in `rect` (the whole rect
+/// is the touch / click target), brighter on hover and while pressed.
+pub fn mini_arrow(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    rect: Rect,
+    left: bool,
+    avail: Avail,
+) -> Response {
+    let resp = ui.interact(rect, id, Sense::click());
+    let g = match avail {
+        Avail::On if resp.is_pointer_button_down_on() => 0xe8,
+        Avail::On if resp.hovered() => 0xb8,
+        Avail::On => 0x78,
+        _ => 0x40,
+    };
+    let c = rect.center();
+    let (w, h) = (4.5, 5.0);
+    let pts = if left {
+        vec![
+            c + Vec2::new(-w, 0.0),
+            c + Vec2::new(w, -h),
+            c + Vec2::new(w, h),
+        ]
+    } else {
+        vec![
+            c + Vec2::new(w, 0.0),
+            c + Vec2::new(-w, h),
+            c + Vec2::new(-w, -h),
+        ]
+    };
+    ui.painter().add(egui::Shape::convex_polygon(
+        pts,
+        Color32::from_gray(g),
+        Stroke::NONE,
+    ));
     resp
 }
