@@ -1205,8 +1205,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "loop-gizmo-core"
-version = "1.1.0"
-source = "git+https://github.com/droogia/loop-gizmo-app?rev=91c3eb1982bcfe8444661fdf7262211e2f6389e8#91c3eb1982bcfe8444661fdf7262211e2f6389e8"
+version = "1.2.0"
+source = "git+https://github.com/droogia/loop-gizmo-app?rev=04f2b0fc1f93b1f8410ce1462cbf14cd0f2b144b#04f2b0fc1f93b1f8410ce1462cbf14cd0f2b144b"
 dependencies = [
  "rtrb",
  "serde",
@@ -1214,7 +1214,7 @@ dependencies = [
 
 [[package]]
 name = "loop-gizmo-engine"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "loop-gizmo-core",
  "loop-gizmo-proto",
@@ -1222,7 +1222,7 @@ dependencies = [
 
 [[package]]
 name = "loop-gizmo-gui"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "eframe",
  "egui",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "loop-gizmo-proto"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "loop-gizmo-core",
  "serde",

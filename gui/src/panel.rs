@@ -1,4 +1,4 @@
-//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit 91c3eb19 (app 1.1).
+//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit 04f2b0fc (app 1.2).
 //! Web changes: the engine is `st.remote` (AudioWorklet) instead of the
 //! plugin's shared controller; no DAW parameters for pattern / FX type /
 //! tempo, no host SYNC; IMPORT / EXPORT, MAX LOOP LENGTH and AUDIO SETTINGS
@@ -65,8 +65,9 @@ pub fn max_loop_mb(secs: u32, sample_rate: f64) -> u32 {
 fn event_text(e: Event, s: Option<&Status>) -> String {
     match e {
         Event::Trimmed(k) => match s.map(|s| s.tracks[k as usize % NUM_TRACKS].trim) {
-            Some(Some((a, 1))) => format!("TRACK {}: BEAT {}", k + 1, a + 1),
-            Some(Some((a, b))) => format!("TRACK {}: BEATS {}-{}", k + 1, a + 1, a + b),
+            // TRIM is stored in beats and moves in bars
+            Some(Some((a, 4))) => format!("TRACK {}: BAR {}", k + 1, a / 4 + 1),
+            Some(Some((a, b))) => format!("TRACK {}: BARS {}-{}", k + 1, a / 4 + 1, (a + b) / 4),
             Some(None) => format!("TRACK {}: WHOLE LOOP", k + 1),
             None => format!("TRACK {} TRIMMED", k + 1),
         },
@@ -881,10 +882,10 @@ fn trim_controls(
     s: &Status,
     out: &mut Out,
 ) {
-    let Some(n) = beats(t, s) else { return };
+    let Some(n) = bars(t, s) else { return };
     let (first, last) = t
         .trim
-        .map_or((1, n), |(a, b)| (a as i64 + 1, (a + b) as i64));
+        .map_or((1, n), |(a, b)| (a as i64 / 4 + 1, (a + b) as i64 / 4));
     let avail = if t.trimmable {
         Avail::On
     } else {
@@ -903,13 +904,13 @@ fn trim_controls(
             false,
             first,
             pr.bottom() - 2.0,
-            "TRIM START: first beat that plays (1 = the beginning).",
+            "TRIM START: first bar that plays (1 = the beginning).",
         ),
         (
             true,
             last,
             pr.bottom() + 18.0,
-            "TRIM END: last beat that plays (the recorded beats = the end).",
+            "TRIM END: last bar that plays (the recorded bars = the end).",
         ),
     ];
     for (end, val, y, tip) in rows {
@@ -1077,11 +1078,15 @@ fn strip(
         let len = match t.trim {
             // TRIM: the length of the part that plays
             Some((_, b)) => format!(
-                "{:.2}s · {b} beat{}",
+                "{:.2}s · {}",
                 played_frames(&t, s) / s.sample_rate,
-                if b == 1 { "" } else { "s" }
+                bar_text((b / 4).max(1) as i64)
             ),
-            None => format!("{:.2}s · {bars} bar", t.full_len as f64 / s.sample_rate),
+            None => format!(
+                "{:.2}s · {}",
+                t.full_len as f64 / s.sample_rate,
+                bar_text(bars)
+            ),
         };
         p.text(
             at(w - 14.0, 224.0),
@@ -1114,18 +1119,18 @@ fn strip(
         st.sel = k;
         out.cmd(Command::Press(k as u8));
     }
-    // discreet beat count of the recorded loop, bottom left: the word
-    // "beats" (14 px) with the number at double size centred over its "a"
-    if let Some(n) = beats(&t, s) {
+    // discreet bar count of the recorded loop, bottom left: the word
+    // "bars" (14 px) with the number at double size centred over its "a"
+    if let Some(n) = bars(&t, s) {
         let col = Color32::from_gray(0x66);
-        let word = if n == 1 { "beat" } else { "beats" };
+        let word = if n == 1 { "bar" } else { "bars" };
         let wy = pr.bottom() + 16.0;
         let wpos = egui::pos2(r.left() + 12.0, wy);
         let font = FontId::proportional(14.0);
         let wr = p.text(wpos, egui::Align2::LEFT_CENTER, word, font.clone(), col);
         let width =
             |t: &str| ui.fonts(|f| f.layout_no_wrap(t.to_string(), font.clone(), col).size().x);
-        let a_x = wpos.x + width("be") + width("a") / 2.0;
+        let a_x = wpos.x + width("b") + width("a") / 2.0;
         p.text(
             egui::pos2(a_x, wr.top() + 2.0),
             egui::Align2::CENTER_BOTTOM,
@@ -1154,14 +1159,17 @@ fn strip(
     }
 }
 
-/// Beats in a track's recorded loop (the master loop has 4 beats per bar),
-/// rounded (TRIM does not change it).
-pub fn beats(t: &TrackStatus, s: &Status) -> Option<i64> {
+fn bar_text(n: i64) -> String {
+    format!("{n} bar{}", if n == 1 { "" } else { "s" })
+}
+
+/// Bars in a track's recorded loop, rounded (TRIM does not change it).
+pub fn bars(t: &TrackStatus, s: &Status) -> Option<i64> {
     if t.full_len == 0 || s.master.len == 0 {
         return None;
     }
-    let beat = s.master.len as f64 / (4.0 * s.bars.max(1) as f64);
-    Some((t.full_len as f64 / beat).round().max(1.0) as i64)
+    let bar = s.master.len as f64 / s.bars.max(1) as f64;
+    Some((t.full_len as f64 / bar).round().max(1.0) as i64)
 }
 
 /// A barely visible horizontal pan meter: a dim slot with a centre tick and a
