@@ -1206,7 +1206,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "loop-gizmo-core"
 version = "1.2.0"
-source = "git+https://github.com/droogia/loop-gizmo-app?rev=04f2b0fc1f93b1f8410ce1462cbf14cd0f2b144b#04f2b0fc1f93b1f8410ce1462cbf14cd0f2b144b"
+source = "git+https://github.com/droogia/loop-gizmo-app?rev=9e5bd2938ba8b2fad5c2844fadb636857f23df34#9e5bd2938ba8b2fad5c2844fadb636857f23df34"
 dependencies = [
  "rtrb",
  "serde",

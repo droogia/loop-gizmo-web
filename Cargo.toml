@@ -15,7 +15,7 @@ publish = false
 # The engine is shared with the app (VST3 / CLAP / standalone), never copied:
 # a fixed commit of droogia/loop-gizmo-app. Move `rev` forward to pick up
 # engine fixes (see CLAUDE.md → "Shared engine").
-loop-gizmo-core = { git = "https://github.com/droogia/loop-gizmo-app", rev = "04f2b0fc1f93b1f8410ce1462cbf14cd0f2b144b" }
+loop-gizmo-core = { git = "https://github.com/droogia/loop-gizmo-app", rev = "9e5bd2938ba8b2fad5c2844fadb636857f23df34" }
 
 [profile.release]
 opt-level = 3

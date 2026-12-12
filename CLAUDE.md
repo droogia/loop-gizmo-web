@@ -33,7 +33,7 @@
 
 ## Shared engine
 
-- `loop-gizmo-core` comes from **droogia/loop-gizmo-app** (private) as a cargo git dependency at a fixed `rev` (workspace `Cargo.toml`); currently app **1.2**, commit `04f2b0fc`. Never copy it here. To pick up engine fixes, move `rev` forward and run the tests. The owner's rule: the app's code stays put (no refactors there for the web).
+- `loop-gizmo-core` comes from **droogia/loop-gizmo-app** (private) as a cargo git dependency at a fixed `rev` (workspace `Cargo.toml`); currently app **1.2**, commit `9e5bd293`. Never copy it here. To pick up engine fixes, move `rev` forward and run the tests. The owner's rule: the app's code stays put (no refactors there for the web).
 - CI reads the private repo with a read-only **deploy key**: secret `APP_DEPLOY_KEY` here, public key in loop-gizmo-app → Deploy keys; `webfactory/ssh-agent` + `url.insteadOf` rewrite https → ssh, `CARGO_NET_GIT_FETCH_WITH_CLI=true`. This session reads it over https through its own git access.
 - From milestone 2 the GUI files are **ported** (copied and adapted) from loop-gizmo-app's `plugin/src/` because they depend on nih-plug there. Keep them easy to compare (same names, structure, order); carry fixes over in both directions (owner accepted this). Each file's header says where it came from.
 
