@@ -1,4 +1,4 @@
-//! Ported from loop-gizmo-app `plugin/src/lcd.rs` at commit 8a65d837 (app 1.0).
+//! Ported from loop-gizmo-app `plugin/src/lcd.rs` at commit 8a65d837 (app 1.0), LATENCY TEST from 6d75d51d (app 1.3).
 //! Web changes: LOOP → SYNC dropped (no host); MICROPHONE shows the browser's
 //! input; items that later web milestones bring are shown "not yet"
 //! ([`not_yet`]); `Ctx` without the plugin / standalone fields.
@@ -222,7 +222,7 @@ fn wrap(v: i32, n: usize) -> usize {
 pub fn item_count(p: Page) -> usize {
     match p {
         Page::Main => 0,
-        Page::Loop => 4,
+        Page::Loop => 5,
         Page::Menu => 8,
         Page::Track => 6,
         // the fixed rows; the assignments follow (see `Lcd::count`)
@@ -231,6 +231,10 @@ pub fn item_count(p: Page) -> usize {
     }
 }
 
+const LATENCY_TEST_HINT: &str = "Measures the real delay from output to input and sets LATENCY \
+     COMP to it: six short beeps play and the microphone listens for them. Use the speakers \
+     (on a tablet its own speaker and microphone are fine; not headphones) at a clear volume, \
+     in a quiet room. All tracks and the rhythm must be stopped. Takes about 4 seconds.";
 const MEMORY_HINT: &str =
     "99 memories, each with the loops of all tracks and every setting, kept in this browser.";
 
@@ -279,10 +283,22 @@ pub fn cycle_latency(l: LatencyMode, d: i32) -> LatencyMode {
     let n = LATENCY_OPTIONS_MS.len() + 1;
     let i = match l {
         LatencyMode::Auto => 0,
-        LatencyMode::Ms(ms) => LATENCY_OPTIONS_MS
-            .iter()
-            .position(|&o| o == ms)
-            .map_or(0, |p| p + 1),
+        LatencyMode::Ms(ms) => match LATENCY_OPTIONS_MS.iter().position(|&o| o == ms) {
+            Some(p) => p + 1,
+            // a measured value (LATENCY TEST): step to the nearest choice
+            None => {
+                let above = LATENCY_OPTIONS_MS.iter().position(|&o| o > ms);
+                match (above, d > 0) {
+                    (Some(p), true) => return LatencyMode::Ms(LATENCY_OPTIONS_MS[p]),
+                    (Some(0), false) => return LatencyMode::Auto,
+                    (Some(p), false) => return LatencyMode::Ms(LATENCY_OPTIONS_MS[p - 1]),
+                    (None, true) => return LatencyMode::Auto,
+                    (None, false) => {
+                        return LatencyMode::Ms(LATENCY_OPTIONS_MS[LATENCY_OPTIONS_MS.len() - 1])
+                    }
+                }
+            }
+        },
     };
     match wrap(i as i32 + d, n) {
         0 => LatencyMode::Auto,
@@ -352,6 +368,19 @@ fn items_all(p: Page, c: &Ctx) -> Vec<Item> {
                 },
                 Style::Normal,
             ),
+            Item {
+                hint: Some(LATENCY_TEST_HINT),
+                ..it(
+                    "LATENCY TEST",
+                    if s.latency_test {
+                        "LISTENING"
+                    } else {
+                        "START"
+                    }
+                    .into(),
+                    Style::Normal,
+                )
+            },
             it("LOOP LENGTH", loop_length_text(s), Style::Info),
         ],
         Page::Menu => vec![
@@ -543,6 +572,7 @@ pub fn activate(p: Page, i: usize, d: i32, c: &Ctx) -> Vec<Action> {
         })),
         (Page::Loop, 1) => cmd(Command::SetQuantize(!st.quantize)),
         (Page::Loop, 2) => cmd(Command::SetLatency(cycle_latency(st.latency, d))),
+        (Page::Loop, 3) => cmd(Command::LatencyTest),
         (Page::Menu, 7) => vec![Action::Open(Page::Memory)],
         (Page::Memory, _) if c.memory_busy && i > 0 => {
             vec![Action::Popup("MEMORY BUSY, WAIT".into())]
@@ -1243,7 +1273,11 @@ mod tests {
         assert_eq!(max_loop_text(30), "30 S");
         assert_eq!(m[6].style, Style::NotYet);
         assert_eq!(m[0].style, Style::Normal);
-        assert_eq!(items(Page::Loop, &c).len(), 4, "no SYNC in the browser");
+        assert_eq!(items(Page::Loop, &c).len(), 5, "no SYNC in the browser");
+        assert_eq!(
+            activate(Page::Loop, 3, 1, &c)[0],
+            Action::Cmd(Command::LatencyTest)
+        );
         assert_eq!(title(Page::Track, 2), "TRACK 3");
     }
 
@@ -1253,6 +1287,9 @@ mod tests {
         assert_eq!(cycle_latency(LatencyMode::Auto, -1), LatencyMode::Ms(100));
         assert_eq!(cycle_latency(LatencyMode::Ms(100), 1), LatencyMode::Auto);
         assert_eq!(cycle_latency(LatencyMode::Ms(5), -1), LatencyMode::Ms(0));
+        assert_eq!(cycle_latency(LatencyMode::Ms(37), 1), LatencyMode::Ms(40));
+        assert_eq!(cycle_latency(LatencyMode::Ms(37), -1), LatencyMode::Ms(30));
+        assert_eq!(cycle_latency(LatencyMode::Ms(140), 1), LatencyMode::Auto);
     }
 
     #[test]

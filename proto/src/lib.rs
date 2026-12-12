@@ -68,6 +68,7 @@ pub mod op {
     pub const ALL_START: u8 = 36;
     pub const ALL_STOP: u8 = 37;
     pub const TRIM_STEP: u8 = 38;
+    pub const LATENCY_TEST: u8 = 39;
 }
 
 fn b(v: bool) -> f64 {
@@ -144,6 +145,7 @@ pub fn encode_command(c: Command) -> [f64; 4] {
         AllStart => (op::ALL_START, 0.0, 0.0, 0.0),
         AllStop => (op::ALL_STOP, 0.0, 0.0, 0.0),
         TrimStep { track, end, step } => (op::TRIM_STEP, track as f64, b(end), step as f64),
+        LatencyTest => (op::LATENCY_TEST, 0.0, 0.0, 0.0),
     };
     [o as f64, a, bb, cc]
 }
@@ -230,6 +232,7 @@ pub fn decode_command(m: [f64; 4]) -> Option<Command> {
         }),
         op::ALL_START => AllStart,
         op::ALL_STOP => AllStop,
+        op::LATENCY_TEST => LatencyTest,
         op::TRIM_STEP => TrimStep {
             track: trk(a)?,
             end: on(bb),
@@ -248,7 +251,7 @@ pub fn decode_command(m: [f64; 4]) -> Option<Command> {
 // ---------------------------------------------------------------------------
 
 /// Number of `f64`s in an encoded [`Status`].
-pub const STATUS_LEN: usize = 16 + SETTINGS_LEN + NUM_TRACKS * TRACK_STATUS_LEN;
+pub const STATUS_LEN: usize = 17 + SETTINGS_LEN + NUM_TRACKS * TRACK_STATUS_LEN;
 /// Number of `f64`s in encoded [`Settings`].
 pub const SETTINGS_LEN: usize = 9 + (2 + 2 * NUM_BANKS) + (1 + 2 * NUM_BANKS) + NUM_TRACKS * 5;
 const TRACK_STATUS_LEN: usize = 14;
@@ -264,12 +267,13 @@ pub const ST_LATENCY: usize = 9;
 pub const ST_TEMPO_LOCKED: usize = 12;
 pub const ST_IN_PEAK: usize = 14;
 pub const ST_OUT_PEAK: usize = 15;
+pub const ST_LATENCY_TEST: usize = 16;
 /// Start of the settings block (`monitor` is at `ST_SETTINGS + 3`).
-pub const ST_SETTINGS: usize = 16;
+pub const ST_SETTINGS: usize = 17;
 /// Start of the track blocks; track k starts at `ST_TRACKS + k * 10`
 /// (state, len, origin, rec_origin, rec_target, rec_next, one_shot_pos,
 /// can_undo, can_redo, edits).
-pub const ST_TRACKS: usize = 16 + SETTINGS_LEN;
+pub const ST_TRACKS: usize = 17 + SETTINGS_LEN;
 
 struct W<'a> {
     o: &'a mut [f64],
@@ -450,6 +454,7 @@ pub fn encode_status(s: &Status, out: &mut [f64]) {
     w.put(b(s.grid));
     w.put(s.in_peak as f64);
     w.put(s.out_peak as f64);
+    w.put(b(s.latency_test));
     debug_assert_eq!(w.i, ST_SETTINGS);
     write_settings(&mut w, &s.settings);
     debug_assert_eq!(w.i, ST_TRACKS);
@@ -504,6 +509,7 @@ pub fn decode_status(v: &[f64]) -> Status {
     let grid = r.on();
     let in_peak = r.f();
     let out_peak = r.f();
+    let latency_test = r.on();
     let settings = read_settings(&mut r);
     let tracks = std::array::from_fn(|_| TrackStatus {
         state: track_state_from(r.u(6)),
@@ -546,6 +552,7 @@ pub fn decode_status(v: &[f64]) -> Status {
         grid,
         in_peak,
         out_peak,
+        latency_test,
     }
 }
 
@@ -566,6 +573,7 @@ pub fn encode_event(e: Event) -> [u8; 2] {
         Event::CannotRecord(k) => [7, k],
         Event::Trimmed(k) => [8, k],
         Event::CannotTrim(k) => [9, k],
+        Event::LatencyTest(c) => [10, c],
     }
 }
 
@@ -581,6 +589,7 @@ pub fn decode_event(m: [u8; 2]) -> Option<Event> {
         7 => Event::CannotRecord(k),
         8 => Event::Trimmed(k),
         9 => Event::CannotTrim(k),
+        10 => Event::LatencyTest(k),
         _ => return None,
     })
 }
@@ -719,6 +728,7 @@ mod tests {
                 end: false,
                 step: 1,
             },
+            LatencyTest,
         ]
     }
 
@@ -820,6 +830,7 @@ mod tests {
             grid: true,
             in_peak: 0.5,
             out_peak: 0.25,
+            latency_test: true,
         }
     }
 
@@ -868,7 +879,7 @@ mod tests {
         let mut v = [0.0; SETTINGS_LEN];
         encode_settings(&s, &mut v);
         assert_eq!(decode_settings(&v), s);
-        assert_eq!(STATUS_LEN, 158);
+        assert_eq!(STATUS_LEN, 159);
     }
 
     #[test]
@@ -883,6 +894,7 @@ mod tests {
             Event::CannotRecord(0),
             Event::Trimmed(3),
             Event::CannotTrim(5),
+            Event::LatencyTest(3),
         ] {
             assert_eq!(decode_event(encode_event(e)), Some(e));
         }

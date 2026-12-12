@@ -3,7 +3,7 @@ resolver = "2"
 members = ["proto", "engine", "gui"]
 
 [workspace.package]
-version = "0.3.3"
+version = "0.3.4"
 edition = "2021"
 rust-version = "1.88"
 license = "GPL-3.0-or-later"
@@ -15,7 +15,7 @@ publish = false
 # The engine is shared with the app (VST3 / CLAP / standalone), never copied:
 # a fixed commit of droogia/loop-gizmo-app. Move `rev` forward to pick up
 # engine fixes (see CLAUDE.md → "Shared engine").
-loop-gizmo-core = { git = "https://github.com/droogia/loop-gizmo-app", rev = "9e5bd2938ba8b2fad5c2844fadb636857f23df34" }
+loop-gizmo-core = { git = "https://github.com/droogia/loop-gizmo-app", rev = "6d75d51de52df5962d6cad6ab6fea39ecf8fc9cf" }
 
 [profile.release]
 opt-level = 3

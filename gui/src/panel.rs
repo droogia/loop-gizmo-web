@@ -1,4 +1,4 @@
-//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit 04f2b0fc (app 1.2).
+//! Ported from loop-gizmo-app `plugin/src/panel.rs` at commit 6d75d51d (app 1.3).
 //! Web changes: the engine is `st.remote` (AudioWorklet) instead of the
 //! plugin's shared controller; no DAW parameters for pattern / FX type /
 //! tempo, no host SYNC; IMPORT / EXPORT, MAX LOOP LENGTH and AUDIO SETTINGS
@@ -17,7 +17,8 @@ use egui::{self, Color32, FontId, Key, Pos2, Rect, Stroke, Vec2};
 use loop_gizmo_core::engine::{TEMPO_MAX, TEMPO_MIN};
 use loop_gizmo_core::rhythm::PATTERNS;
 use loop_gizmo_core::{
-    emod, Command, Event, Overview, Status, TrackState, TrackStatus, NUM_TRACKS, OVERVIEW_BINS,
+    emod, Command, Event, LatencyMode, Overview, Status, TrackState, TrackStatus, LATENCY_BUSY,
+    LATENCY_DONE, LATENCY_NOT_HEARD, LATENCY_STARTED, LATENCY_UNSTEADY, NUM_TRACKS, OVERVIEW_BINS,
 };
 use loop_gizmo_proto::midi::MidiMap;
 use loop_gizmo_proto::{self as proto, Notice};
@@ -72,6 +73,17 @@ fn event_text(e: Event, s: Option<&Status>) -> String {
             None => format!("TRACK {} TRIMMED", k + 1),
         },
         Event::CannotTrim(k) => format!("TRACK {}: CANNOT TRIM MORE", k + 1),
+        Event::LatencyTest(code) => match code {
+            LATENCY_STARTED => "LATENCY TEST: LISTENING".into(),
+            LATENCY_DONE => match s.map(|s| s.settings.latency) {
+                Some(LatencyMode::Ms(v)) => format!("LATENCY COMP SET: {v} MS"),
+                _ => "LATENCY MEASURED".into(),
+            },
+            LATENCY_NOT_HEARD => "NO BEEP HEARD: VOLUME UP".into(),
+            LATENCY_UNSTEADY => "UNSTEADY: QUIET, TRY AGAIN".into(),
+            LATENCY_BUSY => "STOP ALL TRACKS + RHYTHM".into(),
+            _ => "LATENCY TEST STOPPED".into(),
+        },
         Event::TrackCleared(k) => format!("TRACK {} CLEARED", k + 1),
         Event::TempoLocked => "TEMPO LOCKED".into(),
         Event::Undo(k) => format!("UNDO TRACK {}", k + 1),
